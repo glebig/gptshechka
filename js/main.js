@@ -1,0 +1,709 @@
+/**
+ * Точка входа «НейроЭволюции»: связывает логику, UI, звук, эффекты, сохранения и Yandex Games SDK.
+ */
+import {
+  SAVE_FLUSH_DEBOUNCE_MS, ORDER_DOUBLE_WINDOW_MS, MAX_TIER,
+} from './config.js';
+import {
+  createRng, createInitialState, sanitizeState, applyEnergyRegen, energyNextInMs, getMaxEnergy,
+  trySpawn, tryMove, sellItem, upgradeGenerator, buyEnergy, grantAdEnergy, claimOrder, doubleOrder,
+  replaceOrder, expireClaimedOrders, getLeaderboardScore,
+} from './logic.js';
+import { setLang, t, formatNumber } from './i18n.js';
+import { sdk } from './sdk.js';
+import { audio } from './audio.js';
+import { fx } from './fx.js';
+import { UI } from './ui.js';
+import {
+  createStorage, readLocalSave, writeLocalSave, snapshotSave,
+} from './save.js';
+
+const APP_VERSION = '1.0.0';
+
+/** @type {ReturnType<typeof createInitialState>|null} */
+let state = null;
+let rng = null;
+let storage = null;
+/** @type {UI|null} */
+let ui = null;
+let started = false;
+
+// ─── Пауза ───────────────────────────────────────────────────────────────────
+
+/** Причины паузы: platform (события SDK), ad (реклама), modal (модалка), hidden (вкладка скрыта). */
+const pauses = new Set();
+let gameplayRunning = false;
+
+function isPaused() {
+  return pauses.size > 0;
+}
+
+function applyPauseState() {
+  const paused = pauses.size > 0;
+  document.body.classList.toggle('is-paused', paused);
+  audio.setPaused(paused);
+  fx.setPaused(paused);
+  if (paused) {
+    if (gameplayRunning) {
+      sdk.gameplayStop();
+      gameplayRunning = false;
+    }
+  } else if (started && !gameplayRunning) {
+    sdk.gameplayStart();
+    gameplayRunning = true;
+  }
+}
+
+function pause(reason) {
+  if (pauses.has(reason)) return;
+  pauses.add(reason);
+  applyPauseState();
+}
+
+function resume(reason) {
+  if (!pauses.delete(reason)) return;
+  applyPauseState();
+  if (!pauses.size && started) onResumed();
+}
+
+function onResumed() {
+  if (!state) return;
+  const before = state.energy;
+  applyEnergyRegen(state, Date.now());
+  if (state.energy !== before) {
+    ui.renderHud();
+    ui.renderShop();
+    ui.renderBoard();
+  }
+}
+
+// ─── Сохранение ──────────────────────────────────────────────────────────────
+
+let cloudTimer = 0;
+let cloudFirstPending = 0;
+let cloudDirty = false;
+let cloudInFlight = false;
+let lastPeriodicSave = 0;
+
+function saveLocal() {
+  if (!state || !storage) return;
+  writeLocalSave(storage, state);
+}
+
+/** Фиксирует действие игрока: обновляет отметку времени, пишет локально и планирует облако. */
+function commit() {
+  if (!state) return;
+  state.updatedAt = Date.now();
+  saveLocal();
+  scheduleCloudSave();
+}
+
+function scheduleCloudSave() {
+  if (!sdk.player) return;
+  cloudDirty = true;
+  const now = Date.now();
+  if (!cloudFirstPending) cloudFirstPending = now;
+  clearTimeout(cloudTimer);
+  // Дебаунс 0.8 с, но не реже одного облачного сохранения в 5 с при непрерывных действиях.
+  const delay = Math.max(0, Math.min(SAVE_FLUSH_DEBOUNCE_MS, cloudFirstPending + 5000 - now));
+  cloudTimer = setTimeout(pushCloudNow, delay);
+}
+
+async function pushCloudNow() {
+  clearTimeout(cloudTimer);
+  cloudFirstPending = 0;
+  if (!sdk.player || !cloudDirty || !state) return;
+  if (cloudInFlight) {
+    cloudTimer = setTimeout(pushCloudNow, 400);
+    return;
+  }
+  cloudDirty = false;
+  cloudInFlight = true;
+  try {
+    await sdk.saveCloud(snapshotSave(state));
+  } finally {
+    cloudInFlight = false;
+  }
+  if (cloudDirty) scheduleCloudSave();
+}
+
+/** Немедленная запись везде (сворачивание вкладки, pagehide, смена аккаунта). */
+function flushSave() {
+  if (!state) return;
+  saveLocal();
+  if (sdk.player) {
+    cloudDirty = false;
+    cloudFirstPending = 0;
+    clearTimeout(cloudTimer);
+    sdk.saveCloud(snapshotSave(state));
+  }
+}
+
+// ─── Уровни ИИ-мозга ─────────────────────────────────────────────────────────
+
+/** @type {Array<{level:number, coins:number}>} */
+const pendingLevelUps = [];
+let levelUpTimer = 0;
+
+function queueLevelUps(levels) {
+  if (!levels || !levels.length) return;
+  for (const l of levels) pendingLevelUps.push(l);
+  sdk.submitScore(getLeaderboardScore(state));
+  clearTimeout(levelUpTimer);
+  levelUpTimer = setTimeout(processLevelUps, 560);
+}
+
+function processLevelUps() {
+  if (!pendingLevelUps.length) return;
+  if (ui.isModalOpen || sdk.adBusy) {
+    levelUpTimer = setTimeout(processLevelUps, 350);
+    return;
+  }
+  const next = pendingLevelUps.shift();
+  audio.play('levelup');
+  ui.showLevelUp(next.level, next.coins, () => {
+    if (pendingLevelUps.length) {
+      levelUpTimer = setTimeout(processLevelUps, 300);
+    }
+  });
+}
+
+/** Закрылась модалка: если это был последний уровень — пробуем полноэкранную рекламу (естественная пауза). */
+function onModalClosed(kind) {
+  resume('modal');
+  if (kind !== 'levelup') return;
+  if (pendingLevelUps.length) return;
+  if (sdk.canShowFullscreen()) {
+    // Реклама показывается после действия игрока (закрытие окна «Продолжить»), награда не нужна.
+    sdk.showFullscreen();
+  }
+}
+
+// ─── Обработчики действий ────────────────────────────────────────────────────
+
+function haptic(ms) {
+  try {
+    // userActivation.hasBeenActive — «залипшая» активация после первого реального касания;
+    // до неё Chrome ругается в консоль на вызов vibrate (например, при синтетических кликах QA).
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    navigator.vibrate?.(ms);
+  } catch { /* ignore */ }
+}
+
+function onSpawn() {
+  if (isPaused() || ui.isModalOpen || sdk.adBusy) return;
+  const now = Date.now();
+  applyEnergyRegen(state, now);
+  const res = trySpawn(state, rng, now);
+  if (!res.ok) {
+    audio.play('error');
+    if (res.reason === 'energy') {
+      ui.renderHud();
+      ui.renderShop();
+      ui.renderBoard();
+      ui.showNoEnergy({
+        nextInMs: energyNextInMs(state, now),
+        onAd: onAdEnergy,
+        onBuy: onBuyEnergy,
+      });
+    } else if (res.reason === 'full') {
+      ui.shakeBoard();
+      ui.showBoardFull();
+    }
+    return;
+  }
+  ui.renderAll({ spawnCell: res.cell });
+  ui.fxSpawn(res.cell, res.tier);
+  ui.bumpGenerator();
+  audio.play('spawn');
+  haptic(6);
+  commit();
+}
+
+function onMove(from, to) {
+  if (isPaused() || ui.isModalOpen || sdk.adBusy) return;
+  const now = Date.now();
+  const res = tryMove(state, from, to, now);
+  if (!res.ok) {
+    if (res.reason === 'max') {
+      const tile = ui.cells[from]?.firstElementChild;
+      if (tile) {
+        tile.classList.add('wiggle');
+        setTimeout(() => tile.classList.remove('wiggle'), 380);
+      }
+      audio.play('error');
+      ui.toast(t('toast.maxTier'), 'warn');
+    }
+    ui.renderBoard();
+    return;
+  }
+  if (res.action === 'merge') {
+    ui.clearSelection();
+    ui.renderAll({ mergeCell: res.to });
+    ui.fxMerge(res.to, res.newTier, res);
+    audio.play('merge', { tier: res.newTier });
+    haptic(res.newTier >= 8 ? 22 : 9);
+    if (res.newTier === MAX_TIER) {
+      ui.toast(t('toast.singularity'), 'success', 3200);
+    }
+    commit();
+    if (res.levels.length) queueLevelUps(res.levels);
+  } else if (res.action === 'swap') {
+    ui.clearSelection();
+    ui.renderAll();
+    audio.play('swap');
+    haptic(5);
+    commit();
+  } else if (res.action === 'move') {
+    ui.clearSelection();
+    ui.renderAll();
+    audio.play('drop');
+    commit();
+  } else {
+    ui.renderBoard();
+  }
+}
+
+function onSell() {
+  if (isPaused() || ui.isModalOpen || sdk.adBusy) return;
+  const cell = ui.selectedCell;
+  if (cell === null) return;
+  const res = sellItem(state, cell);
+  if (!res.ok) {
+    ui.renderSellBar();
+    return;
+  }
+  ui.clearSelection();
+  ui.renderAll();
+  ui.fxSell(cell, res.coins);
+  ui.bumpCoins();
+  audio.play('sell');
+  haptic(8);
+  commit();
+}
+
+function onUpgradeGenerator() {
+  if (isPaused() || ui.isModalOpen || sdk.adBusy) return;
+  const now = Date.now();
+  const res = upgradeGenerator(state, now);
+  if (!res.ok) {
+    audio.play('error');
+    ui.toast(res.reason === 'coins' ? t('toast.notEnoughCoins') : t('shop.gen.max'), 'warn');
+    return;
+  }
+  ui.bumpCoins();
+  ui.renderAll();
+  ui.bumpGenerator();
+  audio.play('buy');
+  const c = fx.constructor.centerOf(ui.cells[17]);
+  fx.ring(c.x, c.y, '#67e8f9', 36);
+  fx.burst(c.x, c.y, { colors: ['#67e8f9', '#a78bfa', '#ffffff'], count: 14, speed: 150, size: 4.5 });
+  ui.toast(t('toast.generatorUp', { level: res.level }), 'success');
+  commit();
+}
+
+function onBuyEnergy() {
+  if (sdk.adBusy) return;
+  const now = Date.now();
+  applyEnergyRegen(state, now);
+  const res = buyEnergy(state, now);
+  if (!res.ok) {
+    audio.play('error');
+    ui.toast(res.reason === 'full' ? t('toast.energyFull') : t('toast.notEnoughCoins'), 'warn');
+    return;
+  }
+  audio.play('buy');
+  ui.bumpCoins();
+  ui.renderAll();
+  const c = fx.constructor.centerOf(ui.el.pillEnergy);
+  fx.burst(c.x, c.y, { colors: ['#22d3ee', '#a5f3fc', '#ffffff'], count: 10, speed: 130, size: 4 });
+  fx.floatText(c.x, c.y - 10, `+${res.energy}`, { color: '#a5f3fc', size: 18 });
+  ui.toast(t('toast.energyBought'), 'success');
+  commit();
+}
+
+async function onAdEnergy() {
+  if (sdk.adBusy || isPaused()) return;
+  const now0 = Date.now();
+  applyEnergyRegen(state, now0);
+  if (state.energy >= getMaxEnergy(state)) {
+    ui.toast(t('toast.energyFull'), 'warn');
+    return;
+  }
+  audio.play('click');
+  const res = await sdk.showRewarded();
+  if (res.status === 'rewarded') {
+    const gained = grantAdEnergy(state, Date.now());
+    state.stats.adsWatched++;
+    audio.play('adReward');
+    ui.renderAll();
+    if (gained > 0) {
+      const c = fx.constructor.centerOf(ui.el.pillEnergy);
+      fx.burst(c.x, c.y, { colors: ['#22d3ee', '#a5f3fc', '#ffffff'], count: 12, speed: 140, size: 4.2 });
+      fx.floatText(c.x, c.y - 10, `+${gained}`, { color: '#a5f3fc', size: 19 });
+      ui.toast(t('toast.adEnergyGot', { n: gained }), 'success');
+    } else {
+      ui.toast(t('toast.energyFull'), 'info');
+    }
+    commit();
+  } else if (res.status === 'closed') {
+    ui.toast(t('toast.adNoReward'), 'warn');
+  } else if (res.status !== 'busy') {
+    ui.toast(t('toast.adUnavailable'), 'warn');
+  }
+}
+
+function onClaimOrder(orderId) {
+  if (isPaused() || ui.isModalOpen || sdk.adBusy) return;
+  const now = Date.now();
+  const res = claimOrder(state, orderId, now);
+  if (!res.ok) {
+    audio.play('error');
+    ui.renderOrders();
+    return;
+  }
+  ui.clearSelection();
+  ui.renderAll();
+  ui.fxOrder(orderId, res.coins, res.xp);
+  ui.bumpCoins();
+  audio.play('order');
+  haptic(12);
+  ui.toast(t('toast.orderDone', { coins: formatNumber(res.coins), xp: res.xp }), 'success');
+  commit();
+  if (res.levels.length) queueLevelUps(res.levels);
+}
+
+async function onDoubleOrder(orderId) {
+  if (sdk.adBusy || isPaused() || ui.isModalOpen) return;
+  const order = state.orders.find((o) => o.id === orderId);
+  if (!order || order.status !== 'claimed') {
+    ui.renderOrders();
+    return;
+  }
+  if (Date.now() - order.claimAt >= ORDER_DOUBLE_WINDOW_MS) {
+    const replaced = expireClaimedOrders(state, rng, Date.now());
+    ui.renderOrders();
+    if (replaced.length) commit();
+    return;
+  }
+  audio.play('click');
+  const res = await sdk.showRewarded();
+  if (res.status === 'rewarded') {
+    const r = doubleOrder(state, orderId, rng, Date.now());
+    if (!r.ok) {
+      ui.renderOrders();
+      return;
+    }
+    state.stats.adsWatched++;
+    ui.clearSelection();
+    ui.renderAll();
+    ui.fxOrder(r.newOrder.id, r.coins, r.xp);
+    ui.bumpCoins();
+    audio.play('adReward');
+    haptic(14);
+    ui.toast(t('toast.orderDoubled', { coins: formatNumber(r.coins) }), 'success');
+    commit();
+    if (r.levels.length) queueLevelUps(r.levels);
+  } else if (res.status === 'closed') {
+    ui.toast(t('toast.adNoReward'), 'warn');
+  } else if (res.status !== 'busy') {
+    ui.toast(t('toast.adUnavailable'), 'warn');
+  }
+}
+
+function onRefreshOrder(orderId) {
+  if (isPaused() || ui.isModalOpen || sdk.adBusy) return;
+  const res = replaceOrder(state, orderId, rng, Date.now(), 'manual');
+  if (!res.ok) return;
+  audio.play('click');
+  ui.renderOrders();
+  commit();
+}
+
+function onEnergyPill() {
+  if (isPaused() || ui.isModalOpen) return;
+  const now = Date.now();
+  applyEnergyRegen(state, now);
+  if (state.energy < 1) {
+    audio.play('click');
+    ui.showNoEnergy({
+      nextInMs: energyNextInMs(state, now),
+      onAd: onAdEnergy,
+      onBuy: onBuyEnergy,
+    });
+  } else {
+    ui.toast(t('shop.energy.desc'), 'info', 2200);
+  }
+}
+
+function onToggleSound() {
+  state.settings.sound = state.settings.sound === false;
+  audio.setMuted(!state.settings.sound);
+  if (state.settings.sound) {
+    audio.play('click');
+  }
+  ui.renderHud();
+  commit();
+}
+
+function onOpenHelp() {
+  if (isPaused() || ui.isModalOpen) return;
+  audio.play('click');
+  ui.showHelp({ version: APP_VERSION, onReset: resetProgress });
+}
+
+function resetProgress() {
+  const sound = state.settings.sound !== false;
+  pendingLevelUps.length = 0;
+  clearTimeout(levelUpTimer);
+  state = createInitialState(Date.now(), rng);
+  state.settings.sound = sound;
+  audio.setMuted(!sound);
+  ui.setGame(state);
+  ui.clearSelection();
+  ui.renderAll();
+  writeLocalSave(storage, state);
+  cloudDirty = true;
+  pushCloudNow();
+  ui.toast(t('toast.restart'), 'info');
+}
+
+async function onOpenLeaderboard() {
+  if (isPaused() || ui.isModalOpen) return;
+  audio.play('click');
+  ui.openLeaderboard();
+  sdk.submitScore(getLeaderboardScore(state));
+  const res = await sdk.getLeaderboard();
+  ui.renderLeaderboard(res, state.brainLevel);
+}
+
+const handlers = {
+  onUserGesture: () => { audio.unlock(); },
+  onSpawn,
+  onMove,
+  onSell,
+  onUpgradeGenerator,
+  onBuyEnergy,
+  onAdEnergy,
+  onClaimOrder,
+  onDoubleOrder,
+  onRefreshOrder,
+  onToggleSound,
+  onOpenHelp,
+  onOpenLeaderboard,
+  onEnergyPill,
+  onCoinPill: () => {},
+  onModalOpen: () => pause('modal'),
+  onModalClose: onModalClosed,
+};
+
+// ─── Игровой цикл ────────────────────────────────────────────────────────────
+
+let lastTickAt = Date.now();
+
+function gameTick() {
+  if (!state || document.hidden) return;
+  const now = Date.now();
+  const dt = Math.min(2, Math.max(0, (now - lastTickAt) / 1000));
+  lastTickAt = now;
+
+  if (!isPaused()) {
+    state.stats.playSec += dt;
+    const before = state.energy;
+    applyEnergyRegen(state, now);
+    const replaced = expireClaimedOrders(state, rng, now);
+    if (replaced.length) ui.renderOrders();
+    if (state.energy !== before) {
+      ui.renderHud();
+      ui.renderShop();
+      ui.renderBoard();
+    }
+  }
+  ui.tick(now);
+
+  if (now - lastPeriodicSave > 8000) {
+    lastPeriodicSave = now;
+    saveLocal();
+  }
+}
+
+// ─── Облачная синхронизация при старте ───────────────────────────────────────
+
+function adoptState(cs, fromCloud) {
+  state = cs;
+  pendingLevelUps.length = 0;
+  clearTimeout(levelUpTimer);
+  applyEnergyRegen(state, Date.now());
+  audio.setMuted(state.settings.sound === false);
+  ui.setGame(state);
+  ui.renderAll();
+  saveLocal();
+  if (fromCloud) {
+    ui.toast(t('toast.cloudLoaded'), 'success');
+    sdk.submitScore(getLeaderboardScore(state));
+  }
+}
+
+async function syncCloudOnBoot() {
+  if (!sdk.player) return;
+  const raw = await sdk.loadCloud();
+  const now = Date.now();
+  if (raw) {
+    const cs = sanitizeState(raw, now, rng);
+    if (!cs) {
+      cloudDirty = true;
+      pushCloudNow();
+      return;
+    }
+    if (cs.updatedAt > state.updatedAt) {
+      // Облако свежее (например, игрок играл с другого устройства) — принимаем его.
+      adoptState(cs, true);
+      return;
+    }
+    if (state.updatedAt > cs.updatedAt) {
+      cloudDirty = true;
+      pushCloudNow();
+    }
+  } else {
+    // Облака ещё нет — сохраняем текущий прогресс (в т.ч. гостевой).
+    cloudDirty = true;
+    pushCloudNow();
+  }
+  sdk.submitScore(getLeaderboardScore(state));
+}
+
+// ─── Запуск ──────────────────────────────────────────────────────────────────
+
+function showFatal(message) {
+  const note = document.getElementById('bootNote');
+  if (note) note.textContent = message;
+  console.error('[NeuroEvolution]', message);
+}
+
+async function boot() {
+  try {
+    setLang((typeof navigator !== 'undefined' && navigator.language) || 'ru');
+
+    // 1. Yandex Games SDK (не дольше таймаута; при недоступности — локальный режим / mock на localhost).
+    await sdk.init({
+      onPause: () => pause('platform'),
+      onResume: () => resume('platform'),
+      onAdOpen: () => pause('ad'),
+      onAdClose: () => resume('ad'),
+      onAccountSwitch: () => {
+        flushSave();
+        window.location.reload();
+      },
+    });
+    setLang(sdk.lang || (typeof navigator !== 'undefined' && navigator.language) || 'ru');
+
+    // 2. Хранилище и сохранение.
+    storage = createStorage(sdk.ysdk);
+    rng = createRng(((Date.now() & 0xffffffff) ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
+    const now = Date.now();
+    const rawLocal = readLocalSave(storage);
+    const local = rawLocal ? sanitizeState(rawLocal, now, rng) : null;
+    let offlineGain = 0;
+    let offlineElapsed = 0;
+    if (local) {
+      state = local;
+      const before = state.energy;
+      applyEnergyRegen(state, now);
+      offlineGain = state.energy - before;
+      offlineElapsed = now - (Number(rawLocal.updatedAt) || now);
+    } else {
+      state = createInitialState(now, rng);
+      state.updatedAt = now;
+    }
+    audio.setMuted(state.settings.sound === false);
+
+    // 3. UI.
+    ui = new UI(handlers);
+    ui.init(state);
+    ui.el.boot?.classList.add('is-hide');
+    ui.el.app.hidden = false;
+    started = true;
+    lastTickAt = Date.now();
+    lastPeriodicSave = Date.now();
+
+    // 4. Игра готова к взаимодействию — сообщаем платформе.
+    sdk.ready();
+    applyPauseState();
+    saveLocal();
+    setInterval(gameTick, 250);
+
+    if (offlineGain > 0 && offlineElapsed > 30_000) {
+      setTimeout(() => ui.toast(t('toast.offlineEnergy', { n: offlineGain }), 'success', 3000), 500);
+    }
+
+    // 5. Синхронизация с облаком и рейтингом — в фоне, не блокируя старт.
+    syncCloudOnBoot().catch((e) => console.warn('[cloud] sync failed:', e));
+
+    // Отладочные хуки для QA (не влияют на игру).
+    window.__NEURO_DEBUG__ = {
+      getState: () => snapshotSave(state),
+      /** Быстро подменить часть состояния (для проверки сценариев QA). */
+      setState: (patch = {}) => {
+        const nowPatch = Date.now();
+        const merged = { ...snapshotSave(state), ...patch, updatedAt: nowPatch };
+        const cs = sanitizeState(merged, nowPatch, rng);
+        if (!cs) return false;
+        state = cs;
+        applyEnergyRegen(state, Date.now());
+        audio.setMuted(state.settings.sound === false);
+        ui.setGame(state);
+        ui.renderAll();
+        commit();
+        return true;
+      },
+      getSdkLog: () => sdk._log.slice(),
+      isPaused: () => isPaused(),
+      sdk,
+    };
+  } catch (e) {
+    console.error('[NeuroEvolution] boot failed:', e);
+    showFatal('Ошибка запуска: ' + (e && e.message ? e.message : String(e)));
+    try { sdk.ready(); } catch { /* ignore */ }
+  }
+}
+
+// ─── Глобальные события жизненного цикла ────────────────────────────────────
+
+let hiddenAt = 0;
+
+function onVisibilityChange() {
+  if (!state) return;
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    pause('hidden');
+    // Требование 1.9: сохраняем прогресс при сворачивании/смене ориентации.
+    flushSave();
+  } else {
+    resume('hidden');
+    const now = Date.now();
+    const before = state.energy;
+    applyEnergyRegen(state, now);
+    const gained = state.energy - before;
+    lastTickAt = now;
+    ui.renderAll();
+    ui.tick(now);
+    if (gained > 0 && hiddenAt && now - hiddenAt > 15_000) {
+      ui.toast(t('toast.offlineEnergy', { n: gained }), 'success');
+    }
+  }
+}
+
+document.addEventListener('visibilitychange', onVisibilityChange);
+window.addEventListener('pagehide', () => {
+  if (state) flushSave();
+});
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}
+
+function getStateForTests() { return state; }
+
+export { boot, handlers, pause, resume, isPaused, getStateForTests };

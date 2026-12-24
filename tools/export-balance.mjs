@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+/**
+ * Экспортирует баланс из js/config.js в docs/balance.json (единый JSON для геймдизайна и проверок).
+ * Запуск: npm run balance
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  VERSION, SAVE_KEY, BOARD_COLS, BOARD_ROWS, BOARD_SIZE, GEN_CELL,
+  ENERGY_REGEN_MS, ENERGY_PER_AD, ENERGY_PACK_SIZE, ENERGY_PACK_COST,
+  BRAIN_MAX_LEVEL, brainXpNeed, brainCoinMult, brainLevelRewardCoins,
+  ITEMS, MAX_TIER, GENERATOR_LEVELS, MAX_GENERATOR_LEVEL,
+  ORDER_SLOTS, ORDER_DOUBLE_WINDOW_MS, ORDER_REWARD_MULT, ORDER_REWARD_FLAT, ORDER_MAX_TIER,
+  START_COINS, START_ENERGY, FULLSCREEN_AD_COOLDOWN_MS, FULLSCREEN_AD_MIN_SESSION_MS,
+  LEADERBOARD_NAME, SAVE_FLUSH_DEBOUNCE_MS, generatorConfig, ITEM_BY_TIER,
+} from '../js/config.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const brainTable = [];
+for (let level = 1; level < BRAIN_MAX_LEVEL; level++) {
+  brainTable.push({
+    level,
+    xpToNext: brainXpNeed(level),
+    coinBonusPct: Math.round((brainCoinMult(level) - 1) * 100),
+    nextLevelRewardCoins: brainLevelRewardCoins(level + 1),
+  });
+}
+
+const generatorTable = GENERATOR_LEVELS.map((g) => ({
+  level: g.level,
+  maxEnergy: g.maxEnergy,
+  upgradeCost: g.upgradeCost,
+  spawnWeightsPct: Object.fromEntries(
+    Object.entries(g.weights).map(([tier, w]) => [
+      `tier${tier}`,
+      { nameRu: ITEM_BY_TIER[Number(tier)].nameRu, nameEn: ITEM_BY_TIER[Number(tier)].nameEn, pct: Math.round(w * 1000) / 10 },
+    ]),
+  ),
+}));
+
+const ordersTable = [];
+for (let tier = 1; tier <= ORDER_MAX_TIER; tier++) {
+  const row = { tier, nameRu: ITEM_BY_TIER[tier].nameRu, countWeights: {}, rewards: {} };
+  if (tier === 1) row.countWeights = { 1: 0.25, 2: 0.5, 3: 0.25 };
+  else if (tier === 2) row.countWeights = { 1: 0.55, 2: 0.45 };
+  else if (tier <= 4) row.countWeights = { 1: 0.75, 2: 0.25 };
+  else row.countWeights = { 1: 1 };
+  for (const c of Object.keys(row.countWeights)) {
+    const count = Number(c);
+    row.rewards[count] = {
+      coins: Math.round(count * ITEM_BY_TIER[tier].sell * ORDER_REWARD_MULT + ORDER_REWARD_FLAT),
+      xp: count * tier * 2 + 2,
+    };
+  }
+  ordersTable.push(row);
+}
+
+const balance = {
+  meta: {
+    gameRu: 'НейроЭволюция',
+    gameEn: 'NeuroEvolution',
+    saveVersion: VERSION,
+    source: 'js/config.js',
+    exportedBy: 'tools/export-balance.mjs',
+  },
+  board: { cols: BOARD_COLS, rows: BOARD_ROWS, size: BOARD_SIZE, generatorCell: GEN_CELL },
+  energy: {
+    start: START_ENERGY,
+    regenMs: ENERGY_REGEN_MS,
+    perAd: ENERGY_PER_AD,
+    packSize: ENERGY_PACK_SIZE,
+    packCostCoins: ENERGY_PACK_COST,
+  },
+  brain: {
+    maxLevel: BRAIN_MAX_LEVEL,
+    xpNeedFormula: 'round(60 * level^1.35 / 5) * 5',
+    coinBonusFormula: '1 + 0.05 * (level - 1)',
+    levelUpRewardFormula: '100 * (level - 1) coins + full energy',
+    table: brainTable,
+  },
+  items: ITEMS.map((it) => ({
+    tier: it.tier, id: it.id, nameRu: it.nameRu, nameEn: it.nameEn,
+    sell: it.sell, mergeCoins: it.mergeCoins, mergeXp: it.mergeXp,
+    color: it.color, color2: it.color2, descRu: it.descRu, descEn: it.descEn,
+  })),
+  maxTier: MAX_TIER,
+  generator: { levels: generatorTable, maxLevel: MAX_GENERATOR_LEVEL },
+  orders: {
+    slots: ORDER_SLOTS,
+    doubleWindowMs: ORDER_DOUBLE_WINDOW_MS,
+    rewardMult: ORDER_REWARD_MULT,
+    rewardFlat: ORDER_REWARD_FLAT,
+    maxTier: ORDER_MAX_TIER,
+    tierWeightsWithinTop3: 'top: 0.5, top-1: 0.3, top-2: 0.2',
+    table: ordersTable,
+  },
+  ads: {
+    fullscreenCooldownMs: FULLSCREEN_AD_COOLDOWN_MS,
+    fullscreenMinSessionMs: FULLSCREEN_AD_MIN_SESSION_MS,
+    rewardedPlacements: [
+      { id: 'energy', reward: `+${ENERGY_PER_AD} энергии` },
+      { id: 'doubleOrder', reward: '×2 награда сданного заказа (окно 25 с)' },
+    ],
+    fullscreenPlacement: 'Закрытие окна повышения уровня ИИ-мозга (кнопка «Продолжить»)',
+  },
+  sdk: {
+    saveKey: SAVE_KEY,
+    cloudFlushDebounceMs: SAVE_FLUSH_DEBOUNCE_MS,
+    leaderboardName: LEADERBOARD_NAME,
+    leaderboardScore: 'state.brainLevel',
+  },
+};
+
+const out = path.join(ROOT, 'docs', 'balance.json');
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, JSON.stringify(balance, null, 2) + '\n', 'utf8');
+console.log(`docs/balance.json обновлён: ${balance.items.length} предметов, ${balance.generator.levels.length} уровней генератора, ${brainTable.length} строк таблицы мозга.`);

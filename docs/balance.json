@@ -1,0 +1,589 @@
+{
+  "meta": {
+    "gameRu": "НейроЭволюция",
+    "gameEn": "NeuroEvolution",
+    "saveVersion": 1,
+    "source": "js/config.js",
+    "exportedBy": "tools/export-balance.mjs"
+  },
+  "board": {
+    "cols": 5,
+    "rows": 7,
+    "size": 35,
+    "generatorCell": 17
+  },
+  "energy": {
+    "start": 30,
+    "regenMs": 12000,
+    "perAd": 10,
+    "packSize": 10,
+    "packCostCoins": 80
+  },
+  "brain": {
+    "maxLevel": 20,
+    "xpNeedFormula": "round(60 * level^1.35 / 5) * 5",
+    "coinBonusFormula": "1 + 0.05 * (level - 1)",
+    "levelUpRewardFormula": "100 * (level - 1) coins + full energy",
+    "table": [
+      {
+        "level": 1,
+        "xpToNext": 60,
+        "coinBonusPct": 0,
+        "nextLevelRewardCoins": 100
+      },
+      {
+        "level": 2,
+        "xpToNext": 155,
+        "coinBonusPct": 5,
+        "nextLevelRewardCoins": 200
+      },
+      {
+        "level": 3,
+        "xpToNext": 265,
+        "coinBonusPct": 10,
+        "nextLevelRewardCoins": 300
+      },
+      {
+        "level": 4,
+        "xpToNext": 390,
+        "coinBonusPct": 15,
+        "nextLevelRewardCoins": 400
+      },
+      {
+        "level": 5,
+        "xpToNext": 525,
+        "coinBonusPct": 20,
+        "nextLevelRewardCoins": 500
+      },
+      {
+        "level": 6,
+        "xpToNext": 675,
+        "coinBonusPct": 25,
+        "nextLevelRewardCoins": 600
+      },
+      {
+        "level": 7,
+        "xpToNext": 830,
+        "coinBonusPct": 30,
+        "nextLevelRewardCoins": 700
+      },
+      {
+        "level": 8,
+        "xpToNext": 995,
+        "coinBonusPct": 35,
+        "nextLevelRewardCoins": 800
+      },
+      {
+        "level": 9,
+        "xpToNext": 1165,
+        "coinBonusPct": 40,
+        "nextLevelRewardCoins": 900
+      },
+      {
+        "level": 10,
+        "xpToNext": 1345,
+        "coinBonusPct": 45,
+        "nextLevelRewardCoins": 1000
+      },
+      {
+        "level": 11,
+        "xpToNext": 1530,
+        "coinBonusPct": 50,
+        "nextLevelRewardCoins": 1100
+      },
+      {
+        "level": 12,
+        "xpToNext": 1720,
+        "coinBonusPct": 55,
+        "nextLevelRewardCoins": 1200
+      },
+      {
+        "level": 13,
+        "xpToNext": 1915,
+        "coinBonusPct": 60,
+        "nextLevelRewardCoins": 1300
+      },
+      {
+        "level": 14,
+        "xpToNext": 2115,
+        "coinBonusPct": 65,
+        "nextLevelRewardCoins": 1400
+      },
+      {
+        "level": 15,
+        "xpToNext": 2320,
+        "coinBonusPct": 70,
+        "nextLevelRewardCoins": 1500
+      },
+      {
+        "level": 16,
+        "xpToNext": 2535,
+        "coinBonusPct": 75,
+        "nextLevelRewardCoins": 1600
+      },
+      {
+        "level": 17,
+        "xpToNext": 2750,
+        "coinBonusPct": 80,
+        "nextLevelRewardCoins": 1700
+      },
+      {
+        "level": 18,
+        "xpToNext": 2970,
+        "coinBonusPct": 85,
+        "nextLevelRewardCoins": 1800
+      },
+      {
+        "level": 19,
+        "xpToNext": 3195,
+        "coinBonusPct": 90,
+        "nextLevelRewardCoins": 1900
+      }
+    ]
+  },
+  "items": [
+    {
+      "tier": 1,
+      "id": "bit",
+      "nameRu": "Бит",
+      "nameEn": "Bit",
+      "sell": 1,
+      "mergeCoins": 0,
+      "mergeXp": 0,
+      "color": "#7dd3fc",
+      "color2": "#0ea5e9",
+      "descRu": "Простейшая единица информации. Начало любой нейросети.",
+      "descEn": "The simplest unit of information. Where every neural network begins."
+    },
+    {
+      "tier": 2,
+      "id": "transistor",
+      "nameRu": "Транзистор",
+      "nameEn": "Transistor",
+      "sell": 3,
+      "mergeCoins": 2,
+      "mergeXp": 1,
+      "color": "#86efac",
+      "color2": "#16a34a",
+      "descRu": "Крошечный переключатель, открывший эру вычислений.",
+      "descEn": "A tiny switch that opened the era of computing."
+    },
+    {
+      "tier": 3,
+      "id": "gate",
+      "nameRu": "Логический вентиль",
+      "nameEn": "Logic Gate",
+      "sell": 8,
+      "mergeCoins": 6,
+      "mergeXp": 2,
+      "color": "#5eead4",
+      "color2": "#0d9488",
+      "descRu": "И, ИЛИ, НЕ — из простых правил рождается логика.",
+      "descEn": "AND, OR, NOT — simple rules give birth to logic."
+    },
+    {
+      "tier": 4,
+      "id": "chip",
+      "nameRu": "Микросхема",
+      "nameEn": "Microchip",
+      "sell": 20,
+      "mergeCoins": 15,
+      "mergeXp": 3,
+      "color": "#93c5fd",
+      "color2": "#2563eb",
+      "descRu": "Тысячи вентилей на одном кристалле кремния.",
+      "descEn": "Thousands of gates on a single silicon die."
+    },
+    {
+      "tier": 5,
+      "id": "cpu",
+      "nameRu": "Процессор",
+      "nameEn": "Processor",
+      "sell": 50,
+      "mergeCoins": 38,
+      "mergeXp": 4,
+      "color": "#a5b4fc",
+      "color2": "#4f46e5",
+      "descRu": "Сердце компьютера, исполняющее миллиарды операций.",
+      "descEn": "The heart of a computer, running billions of operations."
+    },
+    {
+      "tier": 6,
+      "id": "neuron",
+      "nameRu": "Нейрон",
+      "nameEn": "Neuron",
+      "sell": 120,
+      "mergeCoins": 90,
+      "mergeXp": 5,
+      "color": "#c4b5fd",
+      "color2": "#7c3aed",
+      "descRu": "Живая искра интеллекта, вдохновившая инженеров.",
+      "descEn": "A living spark of intelligence that inspired engineers."
+    },
+    {
+      "tier": 7,
+      "id": "neuralnet",
+      "nameRu": "Нейросеть",
+      "nameEn": "Neural Network",
+      "sell": 300,
+      "mergeCoins": 225,
+      "mergeXp": 6,
+      "color": "#d8b4fe",
+      "color2": "#9333ea",
+      "descRu": "Слои связанных нейронов учатся находить закономерности.",
+      "descEn": "Layers of connected neurons learn to spot patterns."
+    },
+    {
+      "tier": 8,
+      "id": "llm",
+      "nameRu": "Языковая модель",
+      "nameEn": "Language Model",
+      "sell": 750,
+      "mergeCoins": 560,
+      "mergeXp": 7,
+      "color": "#f0abfc",
+      "color2": "#c026d3",
+      "descRu": "Миллиарды параметров, понимающие человеческую речь.",
+      "descEn": "Billions of parameters that understand human language."
+    },
+    {
+      "tier": 9,
+      "id": "multimodal",
+      "nameRu": "Мультимодальный ИИ",
+      "nameEn": "Multimodal AI",
+      "sell": 1800,
+      "mergeCoins": 1350,
+      "mergeXp": 8,
+      "color": "#fda4af",
+      "color2": "#e11d48",
+      "descRu": "Видит, слышит, читает и рисует — все чувства в одной модели.",
+      "descEn": "Sees, hears, reads and draws — all senses in one model."
+    },
+    {
+      "tier": 10,
+      "id": "agent",
+      "nameRu": "Автономный агент",
+      "nameEn": "Autonomous Agent",
+      "sell": 4500,
+      "mergeCoins": 3400,
+      "mergeXp": 9,
+      "color": "#fdba74",
+      "color2": "#ea580c",
+      "descRu": "Сам ставит цели, планирует и действует в цифровом мире.",
+      "descEn": "Sets goals, plans and acts on its own in the digital world."
+    },
+    {
+      "tier": 11,
+      "id": "agi",
+      "nameRu": "Сверхразум",
+      "nameEn": "Superintelligence",
+      "sell": 11000,
+      "mergeCoins": 8000,
+      "mergeXp": 10,
+      "color": "#fde047",
+      "color2": "#eab308",
+      "descRu": "Превосходит человека в любой интеллектуальной задаче.",
+      "descEn": "Surpasses humans in every intellectual task."
+    },
+    {
+      "tier": 12,
+      "id": "singularity",
+      "nameRu": "Сингулярность",
+      "nameEn": "Singularity",
+      "sell": 30000,
+      "mergeCoins": 20000,
+      "mergeXp": 11,
+      "color": "#fef9c3",
+      "color2": "#f59e0b",
+      "descRu": "Точка, после которой технологии растут неудержимо. Вершина эволюции!",
+      "descEn": "The point where technology grows uncontrollably. The pinnacle of evolution!"
+    }
+  ],
+  "maxTier": 12,
+  "generator": {
+    "levels": [
+      {
+        "level": 1,
+        "maxEnergy": 30,
+        "upgradeCost": 0,
+        "spawnWeightsPct": {
+          "tier1": {
+            "nameRu": "Бит",
+            "nameEn": "Bit",
+            "pct": 100
+          }
+        }
+      },
+      {
+        "level": 2,
+        "maxEnergy": 35,
+        "upgradeCost": 250,
+        "spawnWeightsPct": {
+          "tier1": {
+            "nameRu": "Бит",
+            "nameEn": "Bit",
+            "pct": 85
+          },
+          "tier2": {
+            "nameRu": "Транзистор",
+            "nameEn": "Transistor",
+            "pct": 15
+          }
+        }
+      },
+      {
+        "level": 3,
+        "maxEnergy": 40,
+        "upgradeCost": 1000,
+        "spawnWeightsPct": {
+          "tier1": {
+            "nameRu": "Бит",
+            "nameEn": "Bit",
+            "pct": 70
+          },
+          "tier2": {
+            "nameRu": "Транзистор",
+            "nameEn": "Transistor",
+            "pct": 25
+          },
+          "tier3": {
+            "nameRu": "Логический вентиль",
+            "nameEn": "Logic Gate",
+            "pct": 5
+          }
+        }
+      },
+      {
+        "level": 4,
+        "maxEnergy": 45,
+        "upgradeCost": 3000,
+        "spawnWeightsPct": {
+          "tier1": {
+            "nameRu": "Бит",
+            "nameEn": "Bit",
+            "pct": 55
+          },
+          "tier2": {
+            "nameRu": "Транзистор",
+            "nameEn": "Transistor",
+            "pct": 35
+          },
+          "tier3": {
+            "nameRu": "Логический вентиль",
+            "nameEn": "Logic Gate",
+            "pct": 10
+          }
+        }
+      },
+      {
+        "level": 5,
+        "maxEnergy": 50,
+        "upgradeCost": 9000,
+        "spawnWeightsPct": {
+          "tier1": {
+            "nameRu": "Бит",
+            "nameEn": "Bit",
+            "pct": 40
+          },
+          "tier2": {
+            "nameRu": "Транзистор",
+            "nameEn": "Transistor",
+            "pct": 45
+          },
+          "tier3": {
+            "nameRu": "Логический вентиль",
+            "nameEn": "Logic Gate",
+            "pct": 15
+          }
+        }
+      }
+    ],
+    "maxLevel": 5
+  },
+  "orders": {
+    "slots": 3,
+    "doubleWindowMs": 25000,
+    "rewardMult": 3,
+    "rewardFlat": 10,
+    "maxTier": 10,
+    "tierWeightsWithinTop3": "top: 0.5, top-1: 0.3, top-2: 0.2",
+    "table": [
+      {
+        "tier": 1,
+        "nameRu": "Бит",
+        "countWeights": {
+          "1": 0.25,
+          "2": 0.5,
+          "3": 0.25
+        },
+        "rewards": {
+          "1": {
+            "coins": 13,
+            "xp": 4
+          },
+          "2": {
+            "coins": 16,
+            "xp": 6
+          },
+          "3": {
+            "coins": 19,
+            "xp": 8
+          }
+        }
+      },
+      {
+        "tier": 2,
+        "nameRu": "Транзистор",
+        "countWeights": {
+          "1": 0.55,
+          "2": 0.45
+        },
+        "rewards": {
+          "1": {
+            "coins": 19,
+            "xp": 6
+          },
+          "2": {
+            "coins": 28,
+            "xp": 10
+          }
+        }
+      },
+      {
+        "tier": 3,
+        "nameRu": "Логический вентиль",
+        "countWeights": {
+          "1": 0.75,
+          "2": 0.25
+        },
+        "rewards": {
+          "1": {
+            "coins": 34,
+            "xp": 8
+          },
+          "2": {
+            "coins": 58,
+            "xp": 14
+          }
+        }
+      },
+      {
+        "tier": 4,
+        "nameRu": "Микросхема",
+        "countWeights": {
+          "1": 0.75,
+          "2": 0.25
+        },
+        "rewards": {
+          "1": {
+            "coins": 70,
+            "xp": 10
+          },
+          "2": {
+            "coins": 130,
+            "xp": 18
+          }
+        }
+      },
+      {
+        "tier": 5,
+        "nameRu": "Процессор",
+        "countWeights": {
+          "1": 1
+        },
+        "rewards": {
+          "1": {
+            "coins": 160,
+            "xp": 12
+          }
+        }
+      },
+      {
+        "tier": 6,
+        "nameRu": "Нейрон",
+        "countWeights": {
+          "1": 1
+        },
+        "rewards": {
+          "1": {
+            "coins": 370,
+            "xp": 14
+          }
+        }
+      },
+      {
+        "tier": 7,
+        "nameRu": "Нейросеть",
+        "countWeights": {
+          "1": 1
+        },
+        "rewards": {
+          "1": {
+            "coins": 910,
+            "xp": 16
+          }
+        }
+      },
+      {
+        "tier": 8,
+        "nameRu": "Языковая модель",
+        "countWeights": {
+          "1": 1
+        },
+        "rewards": {
+          "1": {
+            "coins": 2260,
+            "xp": 18
+          }
+        }
+      },
+      {
+        "tier": 9,
+        "nameRu": "Мультимодальный ИИ",
+        "countWeights": {
+          "1": 1
+        },
+        "rewards": {
+          "1": {
+            "coins": 5410,
+            "xp": 20
+          }
+        }
+      },
+      {
+        "tier": 10,
+        "nameRu": "Автономный агент",
+        "countWeights": {
+          "1": 1
+        },
+        "rewards": {
+          "1": {
+            "coins": 13510,
+            "xp": 22
+          }
+        }
+      }
+    ]
+  },
+  "ads": {
+    "fullscreenCooldownMs": 120000,
+    "fullscreenMinSessionMs": 60000,
+    "rewardedPlacements": [
+      {
+        "id": "energy",
+        "reward": "+10 энергии"
+      },
+      {
+        "id": "doubleOrder",
+        "reward": "×2 награда сданного заказа (окно 25 с)"
+      }
+    ],
+    "fullscreenPlacement": "Закрытие окна повышения уровня ИИ-мозга (кнопка «Продолжить»)"
+  },
+  "sdk": {
+    "saveKey": "neuro-evolution-save-v1",
+    "cloudFlushDebounceMs": 800,
+    "leaderboardName": "brainLevel",
+    "leaderboardScore": "state.brainLevel"
+  }
+}

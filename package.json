@@ -1,0 +1,13 @@
+{
+  "name": "neuro-evolution-merge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "НейроЭволюция — казуальная merge-игра для Яндекс Игр (HTML5, vanilla JS, ES modules)",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test",
+    "balance": "node tools/export-balance.mjs",
+    "build": "node tools/build.mjs"
+  }
+}

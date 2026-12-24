@@ -1,0 +1,357 @@
+/**
+ * Локализация RU/EN. Язык определяется на старте через ysdk.environment.i18n.lang
+ * (автоопределение языка — требование Яндекс Игр 2.14), с фолбэком на navigator.language.
+ */
+import { ITEM_BY_TIER } from './config.js';
+
+const DICT = {
+  ru: {
+    'app.title': 'НейроЭволюция',
+    'app.tagline': 'Merge-игра об эволюции ИИ',
+    'app.loading': 'Загрузка…',
+    'app.offline': 'Локальный режим',
+
+    'hud.coins': 'Монеты',
+    'hud.energy': 'Энергия',
+    'hud.brain': 'ИИ-мозг',
+    'hud.soundOn': 'Выключить звук',
+    'hud.soundOff': 'Включить звук',
+    'hud.help': 'Как играть',
+    'hud.rating': 'Рейтинг',
+
+    'common.level': 'Ур.',
+    'common.max': 'МАКС',
+    'common.close': 'Закрыть',
+    'common.ok': 'Отлично',
+    'common.cancel': 'Отмена',
+    'common.sec': 'с',
+    'common.loading': 'Загрузка…',
+    'common.you': 'Ты',
+    'common.coinsWord': 'монет',
+
+    'brain.title': 'ИИ-мозг',
+    'brain.level': 'Уровень {level}',
+    'brain.xp': '{xp} / {need} XP',
+    'brain.maxLevel': 'Максимальный уровень!',
+    'brain.bonus': 'Бонус к монетам: +{bonus}%',
+    'brain.nextReward': 'Награда за ур. {level}: {coins} монет + полная энергия',
+    'brain.maxBonus': 'Бонус к монетам: +{bonus}% (максимум)',
+
+    'shop.title': 'Магазин',
+    'shop.energy.title': 'Энергия +10',
+    'shop.energy.desc': 'Восстановление: 1 ед. каждые 12 с',
+    'shop.energy.buy': 'Купить за {price}',
+    'shop.energy.buyShort': 'Купить',
+    'shop.energy.ad': 'За рекламу',
+    'orders.readyBadge': '{n} готово',
+    'orders.doubleShort': 'Реклама',
+    'modal.leaderboard.authNote': 'Войди в Яндекс-аккаунт, чтобы попасть в рейтинг.',
+    'modal.leaderboard.yourRank': 'Твоё место: {rank}',
+    'shop.energy.full': 'Энергия заполнена',
+    'shop.energy.fullIn': 'Полное восстановление через {time}',
+    'shop.gen.title': 'Дата-центр',
+    'shop.gen.level': 'Уровень {level}',
+    'shop.gen.desc': 'Создаёт предметы за 1 энергию. Шансы: {chances}',
+    'shop.gen.chances': 'Ур.1 — {p1}% · Ур.2 — {p2}% · Ур.3 — {p3}%',
+    'shop.gen.chancesNext': 'После улучшения: {chances}',
+    'shop.gen.upgrade': 'Улучшить за {cost}',
+    'shop.gen.max': 'Максимальный уровень',
+    'shop.gen.maxEnergy': '+5 к максимуму энергии',
+
+    'orders.title': 'Заказы',
+    'orders.need': 'Нужно: {count} × {item}',
+    'orders.reward': '+{coins} монет · +{xp} XP',
+    'orders.claim': 'Сдать заказ',
+    'orders.claimed': 'Заказ выполнен!',
+    'orders.double': 'Удвоить за рекламу',
+    'orders.doubleIn': 'Удвоить: {sec} с',
+    'orders.newOrder': 'Другой заказ',
+    'orders.done': 'Готово',
+
+    'tabs.orders': 'Заказы',
+    'tabs.shop': 'Магазин',
+
+    'item.tier': 'Уровень {tier}',
+    'item.sell': 'Продать за {price}',
+    'item.sellShort': 'Продать',
+    'item.maxHint': 'Максимальный уровень — слияние невозможно',
+    'item.tapHint': 'Перетащи к такому же предмету',
+
+    'generator.label': 'Дата-центр',
+    'generator.hint': 'Нажми, чтобы создать предмет',
+    'generator.energyShort': '{energy}/{max}',
+
+    'hints.spawn': 'Нажми на Дата-центр, чтобы создать Бит',
+    'hints.merge': 'Перетащи одинаковые предметы друг на друга',
+    'hints.order': 'Выполняй заказы и прокачивай ИИ-мозг',
+    'hints.done': 'Цель — создать Сингулярность!',
+
+    'modal.noEnergy.title': 'Энергия закончилась',
+    'modal.noEnergy.text': 'Энергия восстанавливается сама по 1 ед. каждые 12 секунд. Получи ещё:',
+    'modal.noEnergy.ad': 'Смотреть рекламу (+10)',
+    'modal.noEnergy.buy': 'Купить 10 за {price}',
+    'modal.noEnergy.wait': 'Подожду',
+    'modal.noEnergy.next': 'Следующая энергия через {time}',
+
+    'modal.full.title': 'Поле заполнено',
+    'modal.full.text': 'Освободи место: продай ненужный предмет или сдай заказ.',
+    'modal.full.ok': 'Понятно',
+
+    'modal.levelup.title': 'ИИ-мозг прокачан!',
+    'modal.levelup.level': 'Уровень {level}',
+    'modal.levelup.bonus': 'Постоянный бонус к монетам: +{bonus}%',
+    'modal.levelup.reward': 'Награда: {coins} монет и полная энергия',
+    'modal.levelup.continue': 'Продолжить',
+    'modal.levelup.max': 'Достигнут максимальный уровень!',
+
+    'modal.help.title': 'Как играть',
+    'modal.help.s1.title': 'Создавай',
+    'modal.help.s1.text': 'Нажимай на Дата-центр в центре поля. Он тратит энергию и создаёт новые предметы.',
+    'modal.help.s2.title': 'Сливай',
+    'modal.help.s2.text': 'Перетаскивай одинаковые предметы друг на друга — они превращаются в один предмет следующего уровня.',
+    'modal.help.s3.title': 'Выполняй заказы',
+    'modal.help.s3.text': 'Сдавай нужные предметы и получай монеты и опыт ИИ-мозга. Награду можно удвоить за рекламу.',
+    'modal.help.s4.title': 'Прокачивайся',
+    'modal.help.s4.text': 'Улучшай Дата-центр за монеты и повышай уровень ИИ-мозга. Цель — создать Сингулярность!',
+    'modal.help.tip': 'Ненужный предмет можно продать: нажми на него и выбери «Продать».',
+    'modal.help.reset': 'Сбросить прогресс',
+    'modal.help.resetConfirm': 'Сбросить весь прогресс? Это действие необратимо.',
+    'modal.help.resetYes': 'Да, сбросить',
+
+    'modal.leaderboard.title': 'Рейтинг игроков',
+    'modal.leaderboard.rank': '№',
+    'modal.leaderboard.player': 'Игрок',
+    'modal.leaderboard.score': 'Мозг',
+    'modal.leaderboard.loading': 'Загружаем рейтинг…',
+    'modal.leaderboard.unavailable': 'Рейтинг временно недоступен. Твой ИИ-мозг: ур. {level}',
+    'modal.leaderboard.notAuth': 'Войди в Яндекс-аккаунт, чтобы попасть в рейтинг. Твой ИИ-мозг: ур. {level}',
+    'modal.leaderboard.empty': 'Пока нет результатов — стань первым!',
+    'modal.leaderboard.you': 'Ты',
+    'modal.leaderboard.hidden': 'Игрок',
+
+    'toast.adUnavailable': 'Реклама недоступна. Попробуй позже',
+    'toast.adNoReward': 'Реклама закрыта досрочно — награда не начислена',
+    'toast.notEnoughCoins': 'Недостаточно монет',
+    'toast.energyFull': 'Энергия уже заполнена',
+    'toast.orderDone': 'Заказ выполнен! +{coins} монет, +{xp} XP',
+    'toast.orderDoubled': 'Награда удвоена! +{coins} монет',
+    'toast.orderNew': 'Новый заказ',
+    'toast.generatorUp': 'Дата-центр улучшен до ур. {level}!',
+    'toast.energyBought': 'Энергия +10',
+    'toast.adEnergy': 'Энергия +10',
+    'toast.adEnergyGot': 'Энергия +{n}',
+    'toast.cloudLoaded': 'Загружено облачное сохранение',
+    'toast.singularity': 'Сингулярность создана! Вершина эволюции!',
+    'toast.saved': 'Прогресс сохранён',
+    'toast.offlineEnergy': 'Пока тебя не было, энергия восстановилась: +{n}',
+    'toast.copied': 'Скопировано',
+    'toast.restart': 'Прогресс сброшен',
+    'toast.maxTier': 'Это максимальный уровень',
+    'toast.noAdsYet': 'Реклама ещё не готова, попробуй чуть позже',
+
+    'ad.rewardReady': 'Награда получена!',
+    'reset.confirm': 'Сбросить прогресс?',
+  },
+
+  en: {
+    'app.title': 'NeuroEvolution',
+    'app.tagline': 'An AI-evolution merge game',
+    'app.loading': 'Loading…',
+    'app.offline': 'Offline mode',
+
+    'hud.coins': 'Coins',
+    'hud.energy': 'Energy',
+    'hud.brain': 'AI Brain',
+    'hud.soundOn': 'Mute sound',
+    'hud.soundOff': 'Unmute sound',
+    'hud.help': 'How to play',
+    'hud.rating': 'Leaderboard',
+
+    'common.level': 'Lv.',
+    'common.max': 'MAX',
+    'common.close': 'Close',
+    'common.ok': 'Great',
+    'common.cancel': 'Cancel',
+    'common.sec': 's',
+    'common.loading': 'Loading…',
+    'common.you': 'You',
+    'common.coinsWord': 'coins',
+
+    'brain.title': 'AI Brain',
+    'brain.level': 'Level {level}',
+    'brain.xp': '{xp} / {need} XP',
+    'brain.maxLevel': 'Maximum level!',
+    'brain.bonus': 'Coin bonus: +{bonus}%',
+    'brain.nextReward': 'Level {level} reward: {coins} coins + full energy',
+    'brain.maxBonus': 'Coin bonus: +{bonus}% (max)',
+
+    'shop.title': 'Shop',
+    'shop.energy.title': 'Energy +10',
+    'shop.energy.desc': 'Regenerates: 1 unit every 12 s',
+    'shop.energy.buy': 'Buy for {price}',
+    'shop.energy.buyShort': 'Buy',
+    'shop.energy.ad': 'Watch ad',
+    'orders.readyBadge': '{n} ready',
+    'orders.doubleShort': 'Ad',
+    'modal.leaderboard.authNote': 'Sign in with Yandex to join the leaderboard.',
+    'modal.leaderboard.yourRank': 'Your rank: {rank}',
+    'shop.energy.full': 'Energy is full',
+    'shop.energy.fullIn': 'Fully restored in {time}',
+    'shop.gen.title': 'Data Center',
+    'shop.gen.level': 'Level {level}',
+    'shop.gen.desc': 'Spawns items for 1 energy. Chances: {chances}',
+    'shop.gen.chances': 'Lv.1 — {p1}% · Lv.2 — {p2}% · Lv.3 — {p3}%',
+    'shop.gen.chancesNext': 'After upgrade: {chances}',
+    'shop.gen.upgrade': 'Upgrade for {cost}',
+    'shop.gen.max': 'Maximum level',
+    'shop.gen.maxEnergy': '+5 max energy',
+
+    'orders.title': 'Orders',
+    'orders.need': 'Need: {count} × {item}',
+    'orders.reward': '+{coins} coins · +{xp} XP',
+    'orders.claim': 'Deliver order',
+    'orders.claimed': 'Order complete!',
+    'orders.double': 'Double for an ad',
+    'orders.doubleIn': 'Double: {sec} s',
+    'orders.newOrder': 'New order',
+    'orders.done': 'Done',
+
+    'tabs.orders': 'Orders',
+    'tabs.shop': 'Shop',
+
+    'item.tier': 'Level {tier}',
+    'item.sell': 'Sell for {price}',
+    'item.sellShort': 'Sell',
+    'item.maxHint': 'Max level — cannot be merged',
+    'item.tapHint': 'Drag onto an identical item',
+
+    'generator.label': 'Data Center',
+    'generator.hint': 'Tap to spawn an item',
+    'generator.energyShort': '{energy}/{max}',
+
+    'hints.spawn': 'Tap the Data Center to spawn a Bit',
+    'hints.merge': 'Drag identical items onto each other',
+    'hints.order': 'Complete orders and upgrade your AI Brain',
+    'hints.done': 'Goal: create the Singularity!',
+
+    'modal.noEnergy.title': 'Out of energy',
+    'modal.noEnergy.text': 'Energy restores by itself: 1 unit every 12 seconds. Get more now:',
+    'modal.noEnergy.ad': 'Watch ad (+10)',
+    'modal.noEnergy.buy': 'Buy 10 for {price}',
+    'modal.noEnergy.wait': 'Wait',
+    'modal.noEnergy.next': 'Next energy in {time}',
+
+    'modal.full.title': 'Board is full',
+    'modal.full.text': 'Free some space: sell an unneeded item or deliver an order.',
+    'modal.full.ok': 'Got it',
+
+    'modal.levelup.title': 'AI Brain upgraded!',
+    'modal.levelup.level': 'Level {level}',
+    'modal.levelup.bonus': 'Permanent coin bonus: +{bonus}%',
+    'modal.levelup.reward': 'Reward: {coins} coins and full energy',
+    'modal.levelup.continue': 'Continue',
+    'modal.levelup.max': 'Maximum level reached!',
+
+    'modal.help.title': 'How to play',
+    'modal.help.s1.title': 'Spawn',
+    'modal.help.s1.text': 'Tap the Data Center in the middle of the board. It spends energy and spawns new items.',
+    'modal.help.s2.title': 'Merge',
+    'modal.help.s2.text': 'Drag identical items onto each other — they merge into one item of the next level.',
+    'modal.help.s3.title': 'Deliver orders',
+    'modal.help.s3.text': 'Deliver the requested items to earn coins and AI Brain XP. Watch an ad to double the reward.',
+    'modal.help.s4.title': 'Upgrade',
+    'modal.help.s4.text': 'Upgrade the Data Center with coins and level up the AI Brain. Goal: create the Singularity!',
+    'modal.help.tip': 'You can sell an unneeded item: tap it and choose “Sell”.',
+    'modal.help.reset': 'Reset progress',
+    'modal.help.resetConfirm': 'Reset all progress? This cannot be undone.',
+    'modal.help.resetYes': 'Yes, reset',
+
+    'modal.leaderboard.title': 'Player leaderboard',
+    'modal.leaderboard.rank': '#',
+    'modal.leaderboard.player': 'Player',
+    'modal.leaderboard.score': 'Brain',
+    'modal.leaderboard.loading': 'Loading leaderboard…',
+    'modal.leaderboard.unavailable': 'Leaderboard is temporarily unavailable. Your AI Brain: Lv. {level}',
+    'modal.leaderboard.notAuth': 'Sign in with Yandex to join the leaderboard. Your AI Brain: Lv. {level}',
+    'modal.leaderboard.empty': 'No scores yet — be the first!',
+    'modal.leaderboard.you': 'You',
+    'modal.leaderboard.hidden': 'Player',
+
+    'toast.adUnavailable': 'Ad is unavailable. Try again later',
+    'toast.adNoReward': 'Ad closed early — no reward granted',
+    'toast.notEnoughCoins': 'Not enough coins',
+    'toast.energyFull': 'Energy is already full',
+    'toast.orderDone': 'Order complete! +{coins} coins, +{xp} XP',
+    'toast.orderDoubled': 'Reward doubled! +{coins} coins',
+    'toast.orderNew': 'New order',
+    'toast.generatorUp': 'Data Center upgraded to Lv. {level}!',
+    'toast.energyBought': 'Energy +10',
+    'toast.adEnergy': 'Energy +10',
+    'toast.adEnergyGot': 'Energy +{n}',
+    'toast.cloudLoaded': 'Cloud save loaded',
+    'toast.singularity': 'Singularity created! The pinnacle of evolution!',
+    'toast.saved': 'Progress saved',
+    'toast.offlineEnergy': 'Energy restored while you were away: +{n}',
+    'toast.copied': 'Copied',
+    'toast.restart': 'Progress reset',
+    'toast.maxTier': 'This is the maximum level',
+    'toast.noAdsYet': 'Ad is not ready yet, try a bit later',
+
+    'ad.rewardReady': 'Reward received!',
+    'reset.confirm': 'Reset progress?',
+  },
+};
+
+let current = 'ru';
+
+export function resolveLang(code) {
+  const c = String(code || '').toLowerCase();
+  if (c.startsWith('ru') || c.startsWith('be') || c.startsWith('kk') || c.startsWith('uk') || c.startsWith('uz')) return 'ru';
+  return 'en';
+}
+
+export function setLang(code) {
+  current = resolveLang(code);
+  return current;
+}
+
+export function getLang() {
+  return current;
+}
+
+export function t(key, params) {
+  const table = DICT[current] || DICT.ru;
+  let str = table[key];
+  if (str === undefined) str = DICT.ru[key];
+  if (str === undefined) return key;
+  if (params) {
+    str = str.replace(/\{(\w+)\}/g, (_, name) => (params[name] !== undefined ? String(params[name]) : `{${name}}`));
+  }
+  return str;
+}
+
+export function itemName(tier) {
+  const it = ITEM_BY_TIER[tier];
+  if (!it) return '';
+  return current === 'ru' ? it.nameRu : it.nameEn;
+}
+
+export function itemDesc(tier) {
+  const it = ITEM_BY_TIER[tier];
+  if (!it) return '';
+  return current === 'ru' ? it.descRu : it.descEn;
+}
+
+export function formatNumber(n) {
+  const v = Math.floor(Number(n) || 0);
+  if (v >= 1_000_000) return (v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1).replace('.', current === 'ru' ? ',' : '.') + 'M';
+  if (v >= 100_000) return Math.round(v / 1000) + 'K';
+  return v.toLocaleString(current === 'ru' ? 'ru-RU' : 'en-US').replace(/\u00A0/g, ' ');
+}
+
+export function formatTime(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}

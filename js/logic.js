@@ -1,0 +1,539 @@
+/**
+ * Чистая игровая логика «НейроЭволюции».
+ * Никаких обращений к DOM / SDK — только состояние и функции его изменения.
+ * Все функции, меняющие состояние, мутируют переданный объект state.
+ */
+import {
+  VERSION, BOARD_SIZE, GEN_CELL, ENERGY_REGEN_MS, ENERGY_PACK_COST, ENERGY_PACK_SIZE, ENERGY_PER_AD,
+  BRAIN_MAX_LEVEL, ITEM_BY_TIER, ITEMS, MAX_TIER, GENERATOR_LEVELS, MAX_GENERATOR_LEVEL, generatorConfig,
+  brainXpNeed, brainCoinMult, brainLevelRewardCoins, ORDER_SLOTS, ORDER_DOUBLE_WINDOW_MS, ORDER_MAX_TIER,
+  orderReward, START_COINS, START_ENERGY,
+} from './config.js';
+
+/** @typedef {{ uid: number, tier: number }} CellItem */
+
+export function createRng(seed) {
+  // mulberry32 — быстрый детерминированный PRNG (удобно для тестов)
+  let a = seed >>> 0;
+  return function rng() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function pickWeighted(weights, rng) {
+  // weights: [[value, weight], ...]
+  let total = 0;
+  for (const w of weights) total += Math.max(0, w[1]);
+  let r = rng() * total;
+  for (const w of weights) {
+    r -= Math.max(0, w[1]);
+    if (r < 0) return w[0];
+  }
+  return weights[weights.length - 1][0];
+}
+
+// ─── Производные величины ────────────────────────────────────────────────────
+
+export function getMaxEnergy(state) {
+  return generatorConfig(state.generatorLevel).maxEnergy;
+}
+
+export function getGenerator(state) {
+  return generatorConfig(state.generatorLevel);
+}
+
+export function getNextGeneratorLevel(state) {
+  if (state.generatorLevel >= MAX_GENERATOR_LEVEL) return null;
+  return GENERATOR_LEVELS[state.generatorLevel]; // следующий уровень (индексация с 0)
+}
+
+export function getBrainNeed(state) {
+  if (state.brainLevel >= BRAIN_MAX_LEVEL) return 0;
+  return brainXpNeed(state.brainLevel);
+}
+
+export function getCoinMult(state) {
+  return brainCoinMult(state.brainLevel);
+}
+
+export function getFreeCells(state) {
+  const out = [];
+  for (let i = 0; i < BOARD_SIZE; i++) {
+    if (i !== GEN_CELL && state.board[i] == null) out.push(i);
+  }
+  return out;
+}
+
+export function countTier(state, tier) {
+  let n = 0;
+  for (const c of state.board) if (c && c.tier === tier) n++;
+  return n;
+}
+
+// ─── Энергия ─────────────────────────────────────────────────────────────────
+
+/** Начисляет накопившуюся энергию по таймстампам. Возвращает { gained }. */
+export function applyEnergyRegen(state, now) {
+  const max = getMaxEnergy(state);
+  if (state.energy >= max) {
+    state.energy = max;
+    state.lastEnergyTs = now;
+    return { gained: 0 };
+  }
+  const elapsed = Math.max(0, now - state.lastEnergyTs);
+  const ticks = Math.floor(elapsed / ENERGY_REGEN_MS);
+  if (ticks <= 0) return { gained: 0 };
+  const before = state.energy;
+  state.energy = Math.min(max, state.energy + ticks);
+  if (state.energy >= max) {
+    state.lastEnergyTs = now;
+  } else {
+    state.lastEnergyTs += ticks * ENERGY_REGEN_MS;
+  }
+  return { gained: state.energy - before };
+}
+
+/** Через сколько мс начислится следующая единица энергии (0 — уже максимум). */
+export function energyNextInMs(state, now) {
+  if (state.energy >= getMaxEnergy(state)) return 0;
+  return Math.max(0, ENERGY_REGEN_MS - (now - state.lastEnergyTs));
+}
+
+export function addEnergy(state, amount, now) {
+  const max = getMaxEnergy(state);
+  const before = state.energy;
+  state.energy = Math.min(max, state.energy + Math.max(0, amount));
+  if (state.energy >= max) state.lastEnergyTs = now;
+  return state.energy - before;
+}
+
+/** Тратит энергию. Если энергия была полной — запускает таймер регенерации. */
+export function consumeEnergy(state, amount, now) {
+  const wasFull = state.energy >= getMaxEnergy(state);
+  state.energy = Math.max(0, state.energy - amount);
+  if (wasFull) state.lastEnergyTs = now;
+  return state.energy;
+}
+
+export function grantAdEnergy(state, now) {
+  return addEnergy(state, ENERGY_PER_AD, now);
+}
+
+export function buyEnergy(state, now) {
+  if (state.energy >= getMaxEnergy(state)) return { ok: false, reason: 'full' };
+  if (state.coins < ENERGY_PACK_COST) return { ok: false, reason: 'coins' };
+  state.coins -= ENERGY_PACK_COST;
+  const gained = addEnergy(state, ENERGY_PACK_SIZE, now);
+  return { ok: true, coins: -ENERGY_PACK_COST, energy: gained };
+}
+
+// ─── Опыт и уровень ИИ-мозга ─────────────────────────────────────────────────
+
+/**
+ * Добавляет XP мозгу. Возвращает массив взятых уровней: [{ level, coins }].
+ * За каждый новый уровень: награда монетами и полное восстановление энергии.
+ */
+export function addXp(state, xp, now) {
+  const levels = [];
+  if (xp <= 0) return levels;
+  state.brainXp += xp;
+  while (state.brainLevel < BRAIN_MAX_LEVEL) {
+    const need = brainXpNeed(state.brainLevel);
+    if (state.brainXp < need) break;
+    state.brainXp -= need;
+    state.brainLevel++;
+    const coins = brainLevelRewardCoins(state.brainLevel);
+    state.coins += coins;
+    addEnergy(state, getMaxEnergy(state), now);
+    levels.push({ level: state.brainLevel, coins });
+  }
+  if (state.brainLevel >= BRAIN_MAX_LEVEL) state.brainXp = 0;
+  return levels;
+}
+
+// ─── Генератор ───────────────────────────────────────────────────────────────
+
+export function rollSpawnTier(generatorLevel, rng) {
+  const gen = generatorConfig(generatorLevel);
+  const entries = Object.entries(gen.weights).map(([tier, w]) => [Number(tier), w]);
+  return pickWeighted(entries, rng);
+}
+
+/** Апгрейд генератора за монеты. */
+export function upgradeGenerator(state, now) {
+  const next = getNextGeneratorLevel(state);
+  if (!next) return { ok: false, reason: 'max' };
+  if (state.coins < next.upgradeCost) return { ok: false, reason: 'coins', cost: next.upgradeCost };
+  state.coins -= next.upgradeCost;
+  state.generatorLevel = next.level;
+  // При переходе на новый уровень максимальная энергия растёт.
+  addEnergy(state, 0, now);
+  return { ok: true, level: next.level, cost: next.upgradeCost, maxEnergy: getMaxEnergy(state) };
+}
+
+/**
+ * Тап по генератору: тратит 1 энергию и создаёт предмет на случайной свободной клетке.
+ * @returns {{ok: true, tier: number, cell: number, uid: number} | {ok: false, reason: 'energy'|'full'}}
+ */
+export function trySpawn(state, rng, now) {
+  if (state.energy < 1) return { ok: false, reason: 'energy' };
+  const free = getFreeCells(state);
+  if (free.length === 0) return { ok: false, reason: 'full' };
+
+  const tier = rollSpawnTier(state.generatorLevel, rng);
+  const cell = free[Math.floor(rng() * free.length) % free.length];
+  consumeEnergy(state, 1, now);
+  const item = { uid: state.nextUid++, tier };
+  state.board[cell] = item;
+  if (tier > state.maxTier) state.maxTier = tier;
+  state.stats.spawns++;
+  if (state.tutorial === 0) state.tutorial = 1;
+  if (tier > MAX_TIER) throw new Error('Spawned tier beyond MAX_TIER');
+  return { ok: true, tier, cell, uid: item.uid };
+}
+
+// ─── Действия с предметами ───────────────────────────────────────────────────
+
+/**
+ * Перемещение/слияние/обмен.
+ * @returns {{ok: boolean, action?: 'move'|'merge'|'swap', reason?: string,
+ *   newTier?: number, cell?: number, from?: number, coins?: number, xp?: number,
+ *   levels?: Array<{level:number, coins:number}>, src?: object, dst?: object}}
+ */
+export function tryMove(state, from, to, now) {
+  if (!isValidCell(from) || !isValidCell(to) || from === to) return { ok: false, reason: 'invalid' };
+  const src = state.board[from];
+  const dst = state.board[to];
+  if (!src) return { ok: false, reason: 'empty' };
+
+  if (!dst) {
+    state.board[to] = src;
+    state.board[from] = null;
+    return { ok: true, action: 'move', from, to, item: src };
+  }
+  if (dst.tier !== src.tier) {
+    state.board[to] = src;
+    state.board[from] = dst;
+    return { ok: true, action: 'swap', from, to };
+  }
+  // Одинаковые предметы
+  if (src.tier >= MAX_TIER) return { ok: false, reason: 'max' };
+
+  const newTier = src.tier + 1;
+  const def = ITEM_BY_TIER[newTier];
+  const merged = { uid: state.nextUid++, tier: newTier };
+  state.board[to] = merged;
+  state.board[from] = null;
+
+  const coins = Math.round(def.mergeCoins * getCoinMult(state));
+  state.coins += coins;
+  const xp = def.mergeXp;
+  const levels = addXp(state, xp, now);
+  const levelCoins = levels.reduce((s, l) => s + l.coins, 0);
+
+  state.stats.merges++;
+  if (newTier > state.maxTier) state.maxTier = newTier;
+  if (newTier === MAX_TIER) state.stats.singularity++;
+  if (state.tutorial <= 1) state.tutorial = 2;
+
+  return {
+    ok: true, action: 'merge', from, to, newTier, item: merged,
+    coins: coins + levelCoins, mergeCoins: coins, xp, levels,
+    src, dst,
+  };
+}
+
+export function isValidCell(i) {
+  return Number.isInteger(i) && i >= 0 && i < BOARD_SIZE && i !== GEN_CELL;
+}
+
+export function sellItem(state, cell) {
+  if (!isValidCell(cell)) return { ok: false, reason: 'invalid' };
+  const item = state.board[cell];
+  if (!item) return { ok: false, reason: 'empty' };
+  const def = ITEM_BY_TIER[item.tier];
+  const coins = Math.round(def.sell * getCoinMult(state));
+  state.board[cell] = null;
+  state.coins += coins;
+  state.stats.sells++;
+  return { ok: true, coins, tier: item.tier };
+}
+
+// ─── Заказы ──────────────────────────────────────────────────────────────────
+
+export function pickOrderTemplate(state, rng) {
+  const top = Math.min(Math.max(state.maxTier, 1), ORDER_MAX_TIER);
+  const tiers = [];
+  for (let t = Math.max(1, top - 2); t <= top; t++) tiers.push(t);
+  const tierWeights = tiers.map((t) => {
+    const d = top - t;
+    return [t, d === 0 ? 0.5 : d === 1 ? 0.3 : 0.2];
+  });
+  const tier = pickWeighted(tierWeights, rng);
+
+  let count;
+  if (tier === 1) count = pickWeighted([[1, 0.25], [2, 0.5], [3, 0.25]], rng);
+  else if (tier === 2) count = pickWeighted([[1, 0.55], [2, 0.45]], rng);
+  else if (tier <= 4) count = pickWeighted([[1, 0.75], [2, 0.25]], rng);
+  else count = 1;
+
+  return { tier, count, reward: orderReward(tier, count) };
+}
+
+export function makeOrder(state, rng, now) {
+  const tpl = pickOrderTemplate(state, rng);
+  return {
+    id: state.nextOrderId++,
+    tier: tpl.tier,
+    count: tpl.count,
+    reward: tpl.reward,
+    status: 'active',
+    createdAt: now,
+    claimAt: 0,
+    granted: null,
+  };
+}
+
+export function createOrders(state, rng, now) {
+  const orders = [];
+  for (let i = 0; i < ORDER_SLOTS; i++) orders.push(makeOrder(state, rng, now));
+  return orders;
+}
+
+/** Хватает ли на поле предметов для заказа. */
+export function canFulfillOrder(state, order) {
+  return order.status === 'active' && countTier(state, order.tier) >= order.count;
+}
+
+/** Сколько предметов заказа уже есть (для прогресса). */
+export function orderProgress(state, order) {
+  return Math.min(order.count, countTier(state, order.tier));
+}
+
+/**
+ * Сдаёт заказ: списывает предметы, начисляет награду, переводит заказ в статус 'claimed'
+ * (в течение ORDER_DOUBLE_WINDOW_MS можно удвоить награду за rewarded-рекламу).
+ */
+export function claimOrder(state, orderId, now) {
+  const order = state.orders.find((o) => o.id === orderId);
+  if (!order) return { ok: false, reason: 'missing' };
+  if (order.status !== 'active') return { ok: false, reason: 'inactive' };
+  if (countTier(state, order.tier) < order.count) return { ok: false, reason: 'notenough' };
+
+  // Списываем предметы (без uid-привязки — просто нужное количество).
+  let left = order.count;
+  const consumed = [];
+  for (let i = 0; i < BOARD_SIZE && left > 0; i++) {
+    const it = state.board[i];
+    if (it && it.tier === order.tier) {
+      consumed.push({ cell: i, tier: it.tier });
+      state.board[i] = null;
+      left--;
+    }
+  }
+
+  const mult = getCoinMult(state);
+  const coins = Math.round(order.reward.coins * mult);
+  const xp = order.reward.xp;
+  state.coins += coins;
+  const levels = addXp(state, xp, now);
+  const levelCoins = levels.reduce((s, l) => s + l.coins, 0);
+
+  order.status = 'claimed';
+  order.claimAt = now;
+  order.granted = { coins: coins + levelCoins, xp };
+  state.stats.ordersDone++;
+  if (state.tutorial <= 2) state.tutorial = 3;
+
+  return {
+    ok: true, order, consumed, coins: coins + levelCoins, baseCoins: coins, xp, levels,
+  };
+}
+
+/**
+ * Удваивает награду за сданный заказ (после успешного rewarded video) и заменяет заказ новым.
+ */
+export function doubleOrder(state, orderId, rng, now) {
+  const idx = state.orders.findIndex((o) => o.id === orderId);
+  if (idx < 0) return { ok: false, reason: 'missing' };
+  const order = state.orders[idx];
+  if (order.status !== 'claimed' || !order.granted) return { ok: false, reason: 'inactive' };
+
+  const bonus = { coins: order.granted.coins, xp: order.granted.xp };
+  state.coins += bonus.coins;
+  const levels = addXp(state, bonus.xp, now);
+  const levelCoins = levels.reduce((s, l) => s + l.coins, 0);
+  if (levelCoins) state.coins += levelCoins;
+
+  const fresh = makeOrder(state, rng, now);
+  state.orders[idx] = fresh;
+  return { ok: true, coins: bonus.coins + levelCoins, xp: bonus.xp, levels, newOrder: fresh, oldOrder: order };
+}
+
+/** Заменяет заказ (кнопка «Другой заказ» или истечение окна удвоения). */
+export function replaceOrder(state, orderId, rng, now, reason = 'manual') {
+  const idx = state.orders.findIndex((o) => o.id === orderId);
+  if (idx < 0) return { ok: false, reason: 'missing' };
+  const old = state.orders[idx];
+  if (reason === 'manual' && old.status === 'claimed') {
+    // Ручная замена после сдачи — окно удвоения закрывается.
+  }
+  const fresh = makeOrder(state, rng, now);
+  state.orders[idx] = fresh;
+  return { ok: true, newOrder: fresh, oldOrder: old };
+}
+
+/** Автоматически заменяет сданные заказы, у которых истекло окно удвоения. */
+export function expireClaimedOrders(state, rng, now) {
+  const replaced = [];
+  for (let i = 0; i < state.orders.length; i++) {
+    const o = state.orders[i];
+    if (o.status === 'claimed' && now - o.claimAt >= ORDER_DOUBLE_WINDOW_MS) {
+      const fresh = makeOrder(state, rng, now);
+      state.orders[i] = fresh;
+      replaced.push({ oldId: o.id, newOrder: fresh });
+    }
+  }
+  return replaced;
+}
+
+// ─── Создание и валидизация состояния ────────────────────────────────────────
+
+export function createInitialState(now, rng) {
+  const state = {
+    v: VERSION,
+    coins: START_COINS,
+    energy: START_ENERGY,
+    lastEnergyTs: now,
+    generatorLevel: 1,
+    brainLevel: 1,
+    brainXp: 0,
+    maxTier: 1,
+    board: new Array(BOARD_SIZE).fill(null),
+    nextUid: 1,
+    orders: [],
+    nextOrderId: 1,
+    tutorial: 0,
+    stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0 },
+    settings: { sound: true },
+    updatedAt: now,
+  };
+  state.orders = createOrders(state, rng, now);
+  return state;
+}
+
+const isFiniteNum = (n) => typeof n === 'number' && Number.isFinite(n);
+const clampInt = (n, min, max, def) => (isFiniteNum(n) ? Math.min(max, Math.max(min, Math.round(n))) : def);
+
+/** Приводит загруженное сохранение к валидному виду. Возвращает null, если данных нет. */
+export function sanitizeState(raw, now, rng) {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = {
+    v: VERSION,
+    coins: Math.max(0, Math.floor(isFiniteNum(raw.coins) ? raw.coins : START_COINS)),
+    energy: clampInt(raw.energy, 0, 999, START_ENERGY),
+    lastEnergyTs: isFiniteNum(raw.lastEnergyTs) ? Math.min(raw.lastEnergyTs, now) : now,
+    generatorLevel: clampInt(raw.generatorLevel, 1, MAX_GENERATOR_LEVEL, 1),
+    brainLevel: clampInt(raw.brainLevel, 1, BRAIN_MAX_LEVEL, 1),
+    brainXp: Math.max(0, Math.floor(isFiniteNum(raw.brainXp) ? raw.brainXp : 0)),
+    maxTier: clampInt(raw.maxTier, 1, MAX_TIER, 1),
+    board: new Array(BOARD_SIZE).fill(null),
+    nextUid: 1,
+    orders: [],
+    nextOrderId: 1,
+    tutorial: clampInt(raw.tutorial, 0, 3, 0),
+    stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0 },
+    settings: { sound: true },
+    updatedAt: isFiniteNum(raw.updatedAt) ? raw.updatedAt : now,
+  };
+  const maxEnergy = getMaxEnergy(s);
+  s.energy = Math.min(s.energy, maxEnergy);
+  if (s.brainLevel >= BRAIN_MAX_LEVEL) s.brainXp = 0;
+
+  const rawStats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
+  for (const k of Object.keys(s.stats)) {
+    s.stats[k] = Math.max(0, Math.floor(isFiniteNum(rawStats[k]) ? rawStats[k] : 0));
+  }
+  if (raw.settings && typeof raw.settings === 'object') {
+    s.settings.sound = raw.settings.sound !== false;
+  }
+
+  // Поле
+  let maxUid = 0;
+  if (Array.isArray(raw.board)) {
+    for (let i = 0; i < BOARD_SIZE; i++) {
+      const c = raw.board[i];
+      if (i === GEN_CELL || !c || typeof c !== 'object') continue;
+      const tier = isFiniteNum(c.tier) ? Math.floor(c.tier) : 0;
+      if (tier < 1 || tier > MAX_TIER) continue;
+      const uid = isFiniteNum(c.uid) ? Math.max(1, Math.floor(c.uid)) : 0;
+      s.board[i] = { uid, tier };
+      if (uid > maxUid) maxUid = uid;
+    }
+  }
+  // Убираем дубли uid и пустые uid
+  const seen = new Set();
+  for (let i = 0; i < BOARD_SIZE; i++) {
+    const it = s.board[i];
+    if (!it) continue;
+    if (!it.uid || seen.has(it.uid)) {
+      it.uid = maxUid + 1;
+      maxUid++;
+    }
+    seen.add(it.uid);
+    if (it.tier > s.maxTier) s.maxTier = it.tier;
+  }
+  s.nextUid = Math.max(
+    maxUid + 1,
+    isFiniteNum(raw.nextUid) ? Math.floor(raw.nextUid) : 1,
+  );
+  s.nextOrderId = Math.max(1, isFiniteNum(raw.nextOrderId) ? Math.floor(raw.nextOrderId) : 1);
+
+  // Заказы
+  const validOrders = [];
+  if (Array.isArray(raw.orders)) {
+    for (const o of raw.orders) {
+      if (!o || typeof o !== 'object') continue;
+      if (validOrders.length >= ORDER_SLOTS) break;
+      const tier = clampInt(o.tier, 1, MAX_TIER, 0);
+      const count = clampInt(o.count, 1, 5, 0);
+      if (!tier || !count) continue;
+      const base = orderReward(tier, count);
+      const id = isFiniteNum(o.id) ? Math.floor(o.id) : s.nextOrderId;
+      if (o.id >= s.nextOrderId) s.nextOrderId = id + 1;
+      const status = o.status === 'claimed' && o.granted ? 'claimed' : 'active';
+      validOrders.push({
+        id,
+        tier,
+        count,
+        reward: base,
+        status,
+        createdAt: isFiniteNum(o.createdAt) ? o.createdAt : now,
+        claimAt: isFiniteNum(o.claimAt) ? o.claimAt : 0,
+        granted: status === 'claimed' ? {
+          coins: Math.max(0, Math.floor(isFiniteNum(o.granted.coins) ? o.granted.coins : base.coins)),
+          xp: Math.max(0, Math.floor(isFiniteNum(o.granted.xp) ? o.granted.xp : base.xp)),
+        } : null,
+      });
+    }
+  }
+  // Уникальность id заказов
+  const ids = new Set();
+  for (const o of validOrders) {
+    if (ids.has(o.id)) o.id = s.nextOrderId++;
+    ids.add(o.id);
+    if (o.id >= s.nextOrderId) s.nextOrderId = o.id + 1;
+  }
+  while (validOrders.length < ORDER_SLOTS) validOrders.push(makeOrder(s, rng, now));
+  s.orders = validOrders;
+
+  return s;
+}
+
+/** Счёт для лидерборда — уровень ИИ-мозга. */
+export function getLeaderboardScore(state) {
+  return state.brainLevel;
+}
