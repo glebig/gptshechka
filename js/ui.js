@@ -30,6 +30,7 @@ export class UI {
     this._hintTimer = 0;
     this._hintDismissed = false;
     this._lastTutorial = -1;
+    this._tutorialCells = [];
     this._lbOpen = false;
     this.el = {};
   }
@@ -113,6 +114,11 @@ export class UI {
         </div>
         <div class="brain-bonus"><span style="width:14px;height:14px;display:inline-flex;color:var(--gold)" id="brainBonusIco"></span><span id="brainBonusText"></span></div>
         <div class="brain-next" id="brainNextText"></div>
+        <button class="evo-link" id="btnEvoTree" type="button">
+          <span class="evo-link-ico">${uiIcon('evolution')}</span>
+          <span class="evo-link-label">${t('collection.open')}</span>
+          <span class="evo-link-count" id="evoCount">1/${MAX_TIER}</span>
+        </button>
       </section>
 
       <section class="card shop-card">
@@ -150,6 +156,8 @@ export class UI {
     this.el.genNextChances = $('genNextChances');
     this.el.genDesc = $('genDesc');
     this.el.btnUpgradeGen = $('btnUpgradeGen');
+    this.el.btnEvoTree = $('btnEvoTree');
+    this.el.evoCount = $('evoCount');
     this.el.energyBadge = $('energyBadge');
     this.el.energyDesc = $('energyDesc');
     this.el.btnBuyEnergy = $('btnBuyEnergy');
@@ -157,6 +165,7 @@ export class UI {
     this.el.brainBonusIco.innerHTML = uiIcon('star');
 
     this.el.btnUpgradeGen.addEventListener('click', () => this.handlers.onUpgradeGenerator?.());
+    this.el.btnEvoTree.addEventListener('click', () => this.handlers.onOpenCollection?.());
     this.el.btnBuyEnergy.addEventListener('click', () => this.handlers.onBuyEnergy?.(false));
     this.el.btnAdEnergy.addEventListener('click', () => this.handlers.onAdEnergy?.());
     this.el.panelOrders.innerHTML = `
@@ -184,6 +193,7 @@ export class UI {
     el.btnHelp.addEventListener('click', () => this.handlers.onOpenHelp?.());
     el.btnRating.addEventListener('click', () => this.handlers.onOpenLeaderboard?.());
     el.pillEnergy.addEventListener('click', () => this.handlers.onEnergyPill?.());
+    el.pillBrain.addEventListener('click', () => this.handlers.onOpenCollection?.());
     el.pillCoins.addEventListener('click', () => this.handlers.onCoinPill?.());
 
     // Док-табы (мобильная раскладка)
@@ -271,18 +281,29 @@ export class UI {
   // ─── Тайлы ───────────────────────────────────────────────────────────────
   tileHTML(tier, { uid = null } = {}) {
     const def = ITEM_BY_TIER[tier];
-    return `<div class="tile${tier >= MAX_TIER ? ' max-tier' : ''}"${uid != null ? ` data-uid="${uid}"` : ''} data-tier="${tier}" style="--c1:${def.color};--c2:${def.color2}"><span class="tile-glow"></span>${itemGlyph(tier)}<span class="tile-tier">${tier}</span></div>`;
+    let fxClass = '';
+    if (tier >= MAX_TIER) fxClass = ' max-tier';
+    else if (tier >= 10) fxClass = ' tier-legend';
+    else if (tier >= 8) fxClass = ' tier-epic';
+    else if (tier >= 6) fxClass = ' tier-rare';
+    const shine = tier >= 8 ? '<span class="tile-shine"></span>' : '';
+    return `<div class="tile${fxClass}"${uid != null ? ` data-uid="${uid}"` : ''} data-tier="${tier}" style="--c1:${def.color};--c2:${def.color2}"><span class="tile-glow"></span>${shine}${itemGlyph(tier)}<span class="tile-tier">${tier}</span></div>`;
   }
 
-  genTileHTML() {
-    return `<div class="tile gen" data-gen="1" role="button" aria-label="${t('generator.label')}"><span class="tile-glow"></span>${generatorGlyph()}<span class="gen-cost">${uiIcon('bolt')}1</span></div>`;
+  genTileHTML(level = 1) {
+    const pips = Array.from({ length: MAX_GENERATOR_LEVEL }, (_, i) =>
+      `<i${i < level ? ' class="on"' : ''}></i>`).join('');
+    return `<div class="tile gen" data-gen="1" data-lvl="${level}" role="button" aria-label="${t('generator.label')}"><span class="tile-shine"></span>${generatorGlyph()}<span class="gen-pips" aria-hidden="true">${pips}</span><span class="gen-cost">${uiIcon('bolt')}1</span></div>`;
   }
 
   renderBoard(opts = {}) {
     const s = this.state;
-    // Генератор
+    // Генератор (пересобираем при изменении уровня, чтобы обновить индикаторы прокачки)
     const genCell = this.cells[GEN_CELL];
-    if (!genCell.firstElementChild) genCell.innerHTML = this.genTileHTML();
+    const genCur = genCell.firstElementChild;
+    if (!genCur || genCur.dataset.lvl !== String(s.generatorLevel)) {
+      genCell.innerHTML = this.genTileHTML(s.generatorLevel);
+    }
     const genTile = genCell.firstElementChild;
     genTile.classList.toggle('is-empty', s.energy < 1);
     genTile.setAttribute('aria-label', `${t('generator.label')}: ${s.energy}/${getMaxEnergy(s)}`);
@@ -410,13 +431,37 @@ export class UI {
     if (target === null) return;
     const dst = this.state.board[target];
     const src = this.state.board[d.from];
+    const cell = this.cells[target];
     let cls = 'drop-ok';
-    if (dst) cls = dst.tier === src.tier ? 'drop-merge' : 'drop-swap';
-    this.cells[target].classList.add(cls);
+    let previewTier = 0;
+    if (dst) {
+      if (dst.tier === src.tier) {
+        if (src.tier >= MAX_TIER) {
+          cls = 'drop-blocked';
+        } else {
+          cls = 'drop-merge';
+          previewTier = src.tier + 1;
+        }
+      } else {
+        cls = 'drop-swap';
+      }
+    }
+    cell.classList.add(cls);
+    if (previewTier) {
+      // Живой предпросмотр результата слияния прямо в целевой клетке
+      const preview = document.createElement('div');
+      preview.className = 'merge-preview';
+      preview.innerHTML = this.tileHTML(previewTier);
+      cell.appendChild(preview);
+    }
   }
 
   _clearHighlights() {
-    for (const c of this.cells) c.classList.remove(...DROP_CLASSES);
+    for (const c of this.cells) {
+      c.classList.remove(...DROP_CLASSES, 'drop-blocked');
+      const preview = c.querySelector(':scope > .merge-preview');
+      if (preview) preview.remove();
+    }
   }
 
   _onPointerUp(e) {
@@ -486,6 +531,15 @@ export class UI {
     this.el.energyVal.textContent = `${s.energy}/${max}`;
     this.el.brainLvlVal.textContent = String(s.brainLevel);
     this.el.pillEnergy.classList.toggle('is-empty', s.energy < 1);
+    const brainMax = s.brainLevel >= BRAIN_MAX_LEVEL;
+    const brainTip = brainMax
+      ? t('hud.brainTipMax', { name: t('hud.brain'), level: s.brainLevel })
+      : t('hud.brainTip', {
+        name: t('hud.brain'), level: s.brainLevel,
+        xp: formatNumber(s.brainXp), need: formatNumber(getBrainNeed(s)),
+      });
+    this.el.pillBrain.title = brainTip;
+    this.el.pillBrain.setAttribute('aria-label', brainTip);
     const soundOn = s.settings.sound !== false;
     const soundWrap = document.getElementById('icoSound');
     if (soundWrap) soundWrap.innerHTML = uiIcon(soundOn ? 'soundOn' : 'soundOff');
@@ -516,6 +570,9 @@ export class UI {
     this.el.brainNextText.textContent = maxed
       ? ''
       : t('brain.nextReward', { level: s.brainLevel + 1, coins: formatNumber(brainLevelRewardCoins(s.brainLevel + 1)) });
+    const found = Math.max(1, Math.min(MAX_TIER, s.maxTier || 1));
+    if (this.el.evoCount) this.el.evoCount.textContent = `${found}/${MAX_TIER}`;
+    if (this.el.btnEvoTree) this.el.btnEvoTree.classList.toggle('is-full', found >= MAX_TIER);
   }
 
   _chanceChips(weights, isNext = false) {
@@ -611,7 +668,7 @@ export class UI {
       html += `
         <article class="order-card${ready ? ' is-ready' : ''}${claimed ? ' is-claimed' : ''}" data-order="${o.id}">
           <div class="order-top">
-            <div class="mini-tile" style="--c1:${def.color};--c2:${def.color2}">${itemGlyph(o.tier)}</div>
+            <div class="mini-tile" style="--c1:${def.color};--c2:${def.color2}">${itemGlyph(o.tier)}<span class="mini-tier">${o.tier}</span></div>
             <div class="order-info">
               <div class="order-name">${itemName(o.tier)}${countLabel}</div>
               <div class="order-prog${have >= o.count && !claimed ? ' is-ok' : ''}">${claimed ? t('orders.claimed') : `${have}/${o.count}`}</div>
@@ -662,6 +719,37 @@ export class UI {
   }
 
   // ─── Подсказки ───────────────────────────────────────────────────────────
+  /**
+   * Подсвечивает целевые клетки обучения: генератор (шаг 0) или пару одинаковых
+   * предметов (шаг 1). Возвращает индексы подсвеченных клеток.
+   */
+  _applyTutorialTargets(step) {
+    for (const c of this._tutorialCells) c.classList.remove('tutorial-target');
+    this._tutorialCells = [];
+    const indices = [];
+    if (step === 0) {
+      indices.push(GEN_CELL);
+    } else if (step === 1) {
+      const firstByTier = new Map();
+      for (let i = 0; i < BOARD_SIZE && indices.length < 2; i++) {
+        const it = this.state.board[i];
+        if (!it || it.tier >= MAX_TIER) continue;
+        if (firstByTier.has(it.tier)) {
+          indices.push(firstByTier.get(it.tier), i);
+        } else {
+          firstByTier.set(it.tier, i);
+        }
+      }
+    }
+    for (const i of indices) {
+      const cell = this.cells[i];
+      if (!cell) continue;
+      cell.classList.add('tutorial-target');
+      this._tutorialCells.push(cell);
+    }
+    return indices;
+  }
+
   renderHint() {
     const s = this.state;
     const bubble = this.el.hintBubble;
@@ -680,6 +768,8 @@ export class UI {
     if (s.tutorial === 0) text = t('hints.spawn');
     else if (s.tutorial === 1) text = t('hints.merge');
     else if (s.tutorial === 2 && !this._hintDismissed) { text = t('hints.order'); cellIndex = 2; }
+    const tutCells = this._applyTutorialTargets(text ? s.tutorial : -1);
+    if (s.tutorial === 1 && tutCells.length) cellIndex = tutCells[0];
     if (!text || this.modal) {
       bubble.hidden = true;
       return;
@@ -971,6 +1061,91 @@ export class UI {
         { label: t('modal.help.resetYes'), variant: 'btn-danger', onClick: () => { setTimeout(() => onConfirm?.(), 30); } },
         { label: t('common.cancel'), variant: 'btn-ghost', onClick: () => {} },
       ],
+    });
+  }
+
+  showSingularity({ count = 1 } = {}) {
+    const def = ITEM_BY_TIER[MAX_TIER];
+    // Запускаем до openModal: открытие модалки ставит паузу звуку и FX.
+    audio.play('singularity');
+    fx.confetti(140);
+    const html = `
+      <div class="singularity">
+        <div class="singularity-glow"></div>
+        <div class="singularity-orb-wrap">
+          <span class="singularity-ring"></span>
+          <div class="singularity-orb" style="--c1:${def.color};--c2:${def.color2}">${itemGlyph(MAX_TIER)}</div>
+        </div>
+        <h2 class="singularity-title">${t('modal.singularity.title')}</h2>
+        <p class="singularity-text">${t('modal.singularity.text')}</p>
+        <div class="singularity-stat">${uiIcon('sparkle')}<span>${t('modal.singularity.stat', { n: count })}</span></div>
+      </div>`;
+    this.openModal({
+      html,
+      className: 'singularity-modal',
+      kind: 'singularity',
+      dismissible: false,
+      actions: [{ label: t('modal.singularity.continue'), variant: 'btn-gold', icon: 'check', onClick: () => {} }],
+    });
+  }
+
+  /** Древо эволюции: все 12 технологий, открытые — в цвете, закрытые — под замком. */
+  openCollection() {
+    const found = Math.max(1, Math.min(MAX_TIER, this.state.maxTier || 1));
+    const initial = found;
+    const cards = [];
+    for (let tier = 1; tier <= MAX_TIER; tier++) {
+      const def = ITEM_BY_TIER[tier];
+      const unlocked = tier <= found;
+      const cls = 'evo-card' + (unlocked ? '' : ' is-locked') + (tier === initial ? ' is-selected' : '');
+      cards.push(`
+        <button class="${cls}" type="button" data-evo-tier="${tier}"${unlocked ? '' : ' disabled aria-disabled="true"'}>
+          <span class="evo-tile" style="--c1:${def.color};--c2:${def.color2}">
+            ${unlocked ? itemGlyph(tier) : uiIcon('lock')}
+            <span class="mini-tier">${tier}</span>
+          </span>
+          <span class="evo-name">${unlocked ? itemName(tier) : t('collection.lockedName')}</span>
+        </button>`);
+    }
+    const def = ITEM_BY_TIER[initial];
+    const html = `
+      <h2 class="modal-title">${t('collection.title')}</h2>
+      <p class="evo-sub">${t('collection.subtitle', { n: found, total: MAX_TIER })}</p>
+      <div class="evo-progress"><i style="width:${((found / MAX_TIER) * 100).toFixed(1)}%"></i></div>
+      <div class="evo-grid">${cards.join('')}</div>
+      <div class="evo-detail" id="evoDetail">
+        <div class="evo-detail-tile" style="--c1:${def.color};--c2:${def.color2}">${itemGlyph(initial)}</div>
+        <div class="evo-detail-info">
+          <div class="evo-detail-name">${itemName(initial)} <span class="muted small">${t('common.level')} ${initial}</span></div>
+          <div class="evo-detail-desc">${itemDesc(initial)}</div>
+        </div>
+      </div>
+      <p class="modal-note">${found >= MAX_TIER ? t('collection.maxed') : t('collection.hint')}</p>`;
+    this.openModal({
+      kind: 'collection',
+      html,
+      className: 'collection-modal',
+      onOpen: () => {
+        const grid = this.el.modalRoot.querySelector('.evo-grid');
+        if (!grid) return;
+        grid.addEventListener('click', (e) => {
+          const card = e.target.closest('.evo-card');
+          if (!card || card.classList.contains('is-locked')) return;
+          const tier = Number(card.dataset.evoTier);
+          const item = ITEM_BY_TIER[tier];
+          if (!item) return;
+          audio.play('click');
+          grid.querySelectorAll('.evo-card').forEach((c) => c.classList.toggle('is-selected', c === card));
+          const detail = document.getElementById('evoDetail');
+          if (!detail) return;
+          detail.innerHTML = `
+            <div class="evo-detail-tile" style="--c1:${item.color};--c2:${item.color2}">${itemGlyph(tier)}</div>
+            <div class="evo-detail-info">
+              <div class="evo-detail-name">${itemName(tier)} <span class="muted small">${t('common.level')} ${tier}</span></div>
+              <div class="evo-detail-desc">${itemDesc(tier)}</div>
+            </div>`;
+        });
+      },
     });
   }
 

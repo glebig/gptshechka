@@ -23,6 +23,7 @@
   <!-- Декоративный фон -->
   <div class="bg" aria-hidden="true">
     <div class="bg-grid"></div>
+    <canvas id="bgCanvas" class="bg-neural"></canvas>
     <div class="orb orb-1"></div>
     <div class="orb orb-2"></div>
     <div class="orb orb-3"></div>
@@ -69,10 +70,10 @@
           <span class="pill-val" id="energyVal">30/30</span>
           <span class="pill-sub" id="energyTimer"></span>
         </button>
-        <div class="pill pill-brain" id="pillBrain" title="ИИ-мозг">
+        <button class="pill pill-brain" id="pillBrain" type="button" title="ИИ-мозг / Древо эволюции" aria-label="ИИ-мозг">
           <span class="pill-ico" id="icoBrain"></span>
           <span class="pill-val">Ур. <b id="brainLvlVal">1</b></span>
-        </div>
+        </button>
       </div>
 
       <div class="hud-actions">

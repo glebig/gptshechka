@@ -9,10 +9,11 @@ import {
   trySpawn, tryMove, sellItem, upgradeGenerator, buyEnergy, grantAdEnergy, claimOrder, doubleOrder,
   replaceOrder, expireClaimedOrders, getLeaderboardScore,
 } from './logic.js';
-import { setLang, t, formatNumber } from './i18n.js';
+import { setLang, t, formatNumber, itemName } from './i18n.js';
 import { sdk } from './sdk.js';
 import { audio } from './audio.js';
 import { fx } from './fx.js';
+import { ambient } from './ambient.js';
 import { UI } from './ui.js';
 import {
   createStorage, readLocalSave, writeLocalSave, snapshotSave,
@@ -43,6 +44,7 @@ function applyPauseState() {
   document.body.classList.toggle('is-paused', paused);
   audio.setPaused(paused);
   fx.setPaused(paused);
+  ambient.setPaused(paused);
   if (paused) {
     if (gameplayRunning) {
       sdk.gameplayStop();
@@ -194,6 +196,7 @@ function onSpawn() {
   if (isPaused() || ui.isModalOpen || sdk.adBusy) return;
   const now = Date.now();
   applyEnergyRegen(state, now);
+  const prevMax = state.maxTier;
   const res = trySpawn(state, rng, now);
   if (!res.ok) {
     audio.play('error');
@@ -217,12 +220,16 @@ function onSpawn() {
   ui.bumpGenerator();
   audio.play('spawn');
   haptic(6);
+  if (state.maxTier > prevMax && state.maxTier < MAX_TIER) {
+    ui.toast(t('toast.newTech', { name: itemName(state.maxTier) }), 'success', 2600);
+  }
   commit();
 }
 
 function onMove(from, to) {
   if (isPaused() || ui.isModalOpen || sdk.adBusy) return;
   const now = Date.now();
+  const prevMax = state.maxTier;
   const res = tryMove(state, from, to, now);
   if (!res.ok) {
     if (res.reason === 'max') {
@@ -243,10 +250,13 @@ function onMove(from, to) {
     ui.fxMerge(res.to, res.newTier, res);
     audio.play('merge', { tier: res.newTier });
     haptic(res.newTier >= 8 ? 22 : 9);
-    if (res.newTier === MAX_TIER) {
-      ui.toast(t('toast.singularity'), 'success', 3200);
-    }
     commit();
+    if (state.maxTier > prevMax && res.newTier < MAX_TIER) {
+      ui.toast(t('toast.newTech', { name: itemName(res.newTier) }), 'success', 2600);
+    }
+    if (res.newTier === MAX_TIER) {
+      ui.showSingularity({ count: state.stats.singularity });
+    }
     if (res.levels.length) queueLevelUps(res.levels);
   } else if (res.action === 'swap') {
     ui.clearSelection();
@@ -452,6 +462,12 @@ function onOpenHelp() {
   ui.showHelp({ version: APP_VERSION, onReset: resetProgress });
 }
 
+function onOpenCollection() {
+  if (isPaused() || ui.isModalOpen) return;
+  audio.play('click');
+  ui.openCollection();
+}
+
 function resetProgress() {
   const sound = state.settings.sound !== false;
   pendingLevelUps.length = 0;
@@ -490,6 +506,7 @@ const handlers = {
   onRefreshOrder,
   onToggleSound,
   onOpenHelp,
+  onOpenCollection,
   onOpenLeaderboard,
   onEnergyPill,
   onCoinPill: () => {},
@@ -617,7 +634,8 @@ async function boot() {
     }
     audio.setMuted(state.settings.sound === false);
 
-    // 3. UI.
+    // 3. UI и живой нейронный фон.
+    ambient.attach(document.getElementById('bgCanvas'));
     ui = new UI(handlers);
     ui.init(state);
     ui.el.boot?.classList.add('is-hide');

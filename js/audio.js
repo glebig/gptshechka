@@ -109,6 +109,13 @@ class AudioEngine {
         [659.25, 880, 1108.7, 1318.5].forEach((f, i) =>
           this.tone({ freq: f, dur: 0.22, type: 'sine', gain: 0.45, delay: i * 0.07 }));
         break;
+      case 'singularity':
+        this.tone({ freq: 110, endFreq: 55, dur: 0.9, type: 'sine', gain: 0.85 });
+        [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093].forEach((f, i) =>
+          this.tone({ freq: f, dur: 0.38, type: 'triangle', gain: 0.4, delay: 0.12 + i * 0.085 }));
+        [1046.5, 1318.5, 1568].forEach((f) =>
+          this.tone({ freq: f, dur: 1.25, type: 'sine', gain: 0.2, delay: 0.86 }));
+        break;
       case 'error':
         this.tone({ freq: 170, endFreq: 120, dur: 0.16, type: 'sawtooth', gain: 0.22 });
         break;

@@ -116,6 +116,8 @@ const UI = {
   info: `<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 11 V17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.3" fill="currentColor"/>`,
   list: `<path d="M8 6.5 H20 M8 12 H20 M8 17.5 H20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.4" fill="currentColor"/>`,
   shop: `<path d="M4 8 H20 L18.6 19.2 A2 2 0 0 1 16.6 21 H7.4 A2 2 0 0 1 5.4 19.2 Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/><path d="M8.5 8 V6.8 A3.5 3.5 0 0 1 15.5 6.8 V8" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M9 12 V15.5 M15 12 V15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/>`,
+  evolution: `<circle cx="12" cy="4.6" r="2.3" fill="currentColor"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><circle cx="5.4" cy="19.4" r="2.3" fill="currentColor"/><circle cx="18.6" cy="19.4" r="2.3" fill="currentColor"/><path d="M12 7 V9.6 M10.3 13.7 L6.9 17.6 M13.7 13.7 L17.1 17.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>`,
+  sparkle: `<path d="M12 2.4 L14.2 9.8 L21.6 12 L14.2 14.2 L12 21.6 L9.8 14.2 L2.4 12 L9.8 9.8 Z" fill="currentColor"/><circle cx="19.2" cy="4.8" r="1.4" fill="currentColor" opacity=".75"/>`,
 };
 
 export function itemGlyph(tier) {

@@ -18,6 +18,15 @@ const DICT = {
     'hud.soundOff': 'Включить звук',
     'hud.help': 'Как играть',
     'hud.rating': 'Рейтинг',
+    'hud.brainTip': '{name}: ур. {level} · {xp}/{need} XP. Открыть древо эволюции',
+    'hud.brainTipMax': '{name}: ур. {level} (максимум). Открыть древо эволюции',
+
+    'collection.open': 'Древо эволюции',
+    'collection.title': 'Древо эволюции',
+    'collection.subtitle': 'Открыто {n} из {total} технологий',
+    'collection.lockedName': '???',
+    'collection.hint': 'Нажми на открытую технологию, чтобы узнать о ней',
+    'collection.maxed': 'Все технологии открыты — ты достиг Сингулярности!',
 
     'common.level': 'Ур.',
     'common.max': 'МАКС',
@@ -148,6 +157,12 @@ const DICT = {
     'toast.restart': 'Прогресс сброшен',
     'toast.maxTier': 'Это максимальный уровень',
     'toast.noAdsYet': 'Реклама ещё не готова, попробуй чуть позже',
+    'toast.newTech': 'Новая технология: {name}!',
+
+    'modal.singularity.title': 'Сингулярность создана!',
+    'modal.singularity.text': 'Ты прошёл путь от первого бита до вершины эволюции искусственного интеллекта.',
+    'modal.singularity.stat': 'Создано сингулярностей: {n}',
+    'modal.singularity.continue': 'Продолжить',
 
     'ad.rewardReady': 'Награда получена!',
     'reset.confirm': 'Сбросить прогресс?',
@@ -166,6 +181,15 @@ const DICT = {
     'hud.soundOff': 'Unmute sound',
     'hud.help': 'How to play',
     'hud.rating': 'Leaderboard',
+    'hud.brainTip': '{name}: Lv. {level} · {xp}/{need} XP. Open the evolution tree',
+    'hud.brainTipMax': '{name}: Lv. {level} (max). Open the evolution tree',
+
+    'collection.open': 'Evolution Tree',
+    'collection.title': 'Evolution Tree',
+    'collection.subtitle': '{n} of {total} technologies discovered',
+    'collection.lockedName': '???',
+    'collection.hint': 'Tap a discovered technology to learn about it',
+    'collection.maxed': 'All technologies discovered — you have reached the Singularity!',
 
     'common.level': 'Lv.',
     'common.max': 'MAX',
@@ -296,6 +320,12 @@ const DICT = {
     'toast.restart': 'Progress reset',
     'toast.maxTier': 'This is the maximum level',
     'toast.noAdsYet': 'Ad is not ready yet, try a bit later',
+    'toast.newTech': 'New technology: {name}!',
+
+    'modal.singularity.title': 'Singularity created!',
+    'modal.singularity.text': 'You have journeyed from the first bit to the pinnacle of artificial intelligence.',
+    'modal.singularity.stat': 'Singularities created: {n}',
+    'modal.singularity.continue': 'Continue',
 
     'ad.rewardReady': 'Reward received!',
     'reset.confirm': 'Reset progress?',
