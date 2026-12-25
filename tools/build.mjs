@@ -3,9 +3,10 @@
  * Сборка архива для загрузки в Консоль разработчика Яндекс Игр: `npm run build`.
  * Zero-dependency ZIP (deflate через встроенный node:zlib).
  *
- * В архив попадают только файлы игры: index.html, css/, js/.
+ * В архив попадают только файлы игры: index.html, css/, js/, assets/.
  * Файл sdk.js НЕ включается: на платформе путь /sdk.js обслуживает сам Яндекс
  * (подключение <script src="/sdk.js"> остаётся в index.html).
+ * assets/fonts/ — self-hosted WOFF2 (Unbounded, Manrope) и лицензии OFL: без CDN-запросов.
  *
  * Результат: dist/neuro-evolution-v<version>.zip
  */
@@ -16,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const INCLUDE = ['index.html', 'css', 'js'];
+const INCLUDE = ['index.html', 'css', 'js', 'assets'];
 const EXCLUDE_EXT = new Set(['.map']);
 const DIST = path.join(ROOT, 'dist');
 const OUT = path.join(DIST, `neuro-evolution-v${pkg.version}.zip`);

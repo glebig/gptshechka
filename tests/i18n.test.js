@@ -69,7 +69,7 @@ test('SVG-иконки: 12 предметов, генератор, мозг и �
   }
   assert.ok(generatorGlyph().includes('<svg'));
   assert.ok(brainGlyph().includes('<svg'));
-  for (const name of ['coin', 'bolt', 'ad', 'soundOn', 'soundOff', 'help', 'trophy', 'close', 'refresh', 'lock', 'star', 'check', 'plus', 'clock', 'arrowUp', 'gift', 'info', 'list', 'shop']) {
+  for (const name of ['coin', 'bolt', 'ad', 'soundOn', 'soundOff', 'help', 'trophy', 'close', 'refresh', 'lock', 'star', 'check', 'plus', 'clock', 'arrowUp', 'gift', 'info', 'list', 'shop', 'evolution', 'sparkle', 'chart', 'award', 'flame', 'calendar', 'core', 'prestige']) {
     const svg = uiIcon(name);
     assert.ok(svg.includes('viewBox="0 0 24 24"'), name);
     assert.ok(!svg.includes('undefined'), name);

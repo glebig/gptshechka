@@ -136,7 +136,7 @@ class FxLayer {
   /** Взрыв частиц из точки (координаты окна). */
   burst(x, y, opts = {}) {
     const count = opts.count ?? 12;
-    const colors = opts.colors || ['#67e8f9', '#a78bfa', '#f0abfc', '#fde047'];
+    const colors = opts.colors || ['#ffb347', '#d4af37', '#f0e6d2', '#8fae86'];
     const speed = opts.speed ?? 170;
     const life = opts.life ?? 0.55;
     for (let i = 0; i < count; i++) {
@@ -163,7 +163,7 @@ class FxLayer {
   }
 
   /** Кольцо-вспышка (например, при слиянии). */
-  ring(x, y, color = '#67e8f9', size = 34) {
+  ring(x, y, color = '#ffb347', size = 34) {
     this.parts.push({
       x, y, vx: 0, vy: 0, gravity: 0, drag: 0, life: 0.4, maxLife: 0.4,
       size, color, shape: 'ring',
@@ -173,7 +173,7 @@ class FxLayer {
 
   /** Конфетти на весь экран (повышение уровня мозга, крупные события). */
   confetti(count = 70) {
-    const colors = ['#67e8f9', '#a78bfa', '#f0abfc', '#fde047', '#86efac', '#fb923c'];
+    const colors = ['#ffb347', '#d4af37', '#8fae86', '#f0e6d2', '#c98f5a', '#d97363'];
     for (let i = 0; i < count; i++) {
       this.parts.push({
         x: Math.random() * this.w,

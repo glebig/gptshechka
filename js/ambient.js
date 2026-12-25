@@ -3,7 +3,7 @@
  * Рисуется за интерфейсом (z-index 0), не перехватывает события, ставится на паузу
  * вместе с игрой и отключает анимацию при prefers-reduced-motion.
  */
-const PALETTE = ['#67e8f9', '#818cf8', '#a78bfa', '#f0abfc'];
+const PALETTE = ['#ffb347', '#d4af37', '#8fae86', '#c98f5a'];
 
 class AmbientNeural {
   constructor() {

@@ -56,7 +56,7 @@ export class UI {
     fx.attach(el.fx);
 
     // Статичные иконки
-    $('brandMark').innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bmG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset=".55" stop-color="#818cf8"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs><circle cx="32" cy="32" r="19" fill="url(#bmG)"/><path d="M23.5 42V22l17 20V22" fill="none" stroke="#070b1d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    $('brandMark').innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#2b2a30" stroke="#ffb347" stroke-width="3"/><circle cx="32" cy="32" r="18" fill="none" stroke="#d4af37" stroke-width="2" opacity=".65"/><path d="M23.5 41V23l17 18V23" fill="none" stroke="#ffb347" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     $('icoCoins').innerHTML = uiIcon('coin');
     $('icoEnergy').innerHTML = uiIcon('bolt');
     $('icoBrain').innerHTML = brainGlyph();
@@ -847,13 +847,13 @@ export class UI {
     const c = this.cellCenter(cellIndex);
     fx.ring(c.x, c.y, def.color, Math.max(26, this.cellSize * 0.6));
     fx.burst(c.x, c.y, {
-      colors: [def.color, def.color2, '#ffffff', '#fde047'],
+      colors: ['#ffb347', '#e8c15a', '#fff3d6', '#f0b24f'],
       count: tier >= 9 ? 28 : 14, speed: 170 + tier * 9, size: 4.6,
     });
     const y = c.y - this.cellSize * 0.4;
-    if (res.mergeCoins > 0) fx.floatText(c.x, y, `+${formatNumber(res.mergeCoins)}`, { color: '#fde047', size: 20 });
+    if (res.mergeCoins > 0) fx.floatText(c.x, y, `+${formatNumber(res.mergeCoins)}`, { color: '#ffd98a', size: 20 });
     if (res.xp > 0 && !(res.levels && res.levels.length)) {
-      fx.floatText(c.x, y - 21, `+${res.xp} XP`, { color: '#c4b5fd', size: 15 });
+      fx.floatText(c.x, y - 21, `+${res.xp} XP`, { color: '#b9d3a8', size: 15 });
     }
     if (tier >= MAX_TIER) fx.confetti(90);
   }
@@ -864,9 +864,9 @@ export class UI {
   }
 
   fxCoinsAt(x, y, amount, xp = 0) {
-    fx.burst(x, y, { colors: ['#fde047', '#fbbf24', '#ffffff'], count: 10, speed: 150, size: 4.5 });
-    fx.floatText(x, y, `+${formatNumber(amount)}`, { color: '#fde047', size: 22 });
-    if (xp > 0) fx.floatText(x, y - 22, `+${xp} XP`, { color: '#c4b5fd', size: 15 });
+    fx.burst(x, y, { colors: ['#ffb347', '#d4af37', '#fff3d6'], count: 10, speed: 150, size: 4.5 });
+    fx.floatText(x, y, `+${formatNumber(amount)}`, { color: '#ffd98a', size: 22 });
+    if (xp > 0) fx.floatText(x, y - 22, `+${xp} XP`, { color: '#b9d3a8', size: 15 });
   }
 
   fxOrder(orderId, amount, xp = 0) {
@@ -879,8 +879,8 @@ export class UI {
 
   fxSell(cellIndex, amount) {
     const c = this.cellCenter(cellIndex);
-    fx.burst(c.x, c.y, { colors: ['#fde047', '#fbbf24', '#ffffff'], count: 9, speed: 140, size: 4.5 });
-    fx.floatText(c.x, c.y - this.cellSize * 0.3, `+${formatNumber(amount)}`, { color: '#fde047', size: 20 });
+    fx.burst(c.x, c.y, { colors: ['#ffb347', '#d4af37', '#fff3d6'], count: 9, speed: 140, size: 4.5 });
+    fx.floatText(c.x, c.y - this.cellSize * 0.3, `+${formatNumber(amount)}`, { color: '#ffd98a', size: 20 });
   }
 
   fxLevelUp() {
