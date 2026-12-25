@@ -118,10 +118,14 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   background: radial-gradient(ellipse at center, transparent 45%, rgba(2, 4, 14, 0.72) 100%);
 }
 
-/* Пауза (реклама / сворачивание вкладки): останавливаем анимации фона */
+/* Пауза (реклама / модалка / сворачивание вкладки): останавливаем анимации фона и поля */
 body.is-paused .orb,
 body.is-paused .bg-grid,
 body.is-paused .tile.gen,
+body.is-paused .tile-shine,
+body.is-paused .tile.max-tier .tile-glow,
+body.is-paused .cell.tutorial-target::after,
+body.is-paused .cell.tutorial-target > .tile,
 body.is-paused .hint-bubble { animation-play-state: paused !important; }
 
 /* ─── FX canvas ────────────────────────────────────────────────────────── */
@@ -419,14 +423,15 @@ body.is-paused .hint-bubble { animation-play-state: paused !important; }
   z-index: 2;
   pointer-events: none;
   background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.58), transparent);
-  transform: skewX(-22deg);
+  transform: translateX(0) skewX(-22deg);
   animation: tileShine 4.2s ease-in-out infinite;
 }
 .cell:nth-child(3n) .tile-shine { animation-delay: -1.4s; }
 .cell:nth-child(3n + 1) .tile-shine { animation-delay: -2.7s; }
+/* Сдвиг через transform, а не left: блик рисуется на GPU без перераскладки клеток */
 @keyframes tileShine {
-  0%, 58% { left: -75%; }
-  88%, 100% { left: 140%; }
+  0%, 58% { transform: translateX(0) skewX(-22deg); }
+  88%, 100% { transform: translateX(490%) skewX(-22deg); }
 }
 .tile-tier {
   position: absolute;

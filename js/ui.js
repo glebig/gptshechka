@@ -1113,7 +1113,7 @@ export class UI {
       <p class="evo-sub">${t('collection.subtitle', { n: found, total: MAX_TIER })}</p>
       <div class="evo-progress"><i style="width:${((found / MAX_TIER) * 100).toFixed(1)}%"></i></div>
       <div class="evo-grid">${cards.join('')}</div>
-      <div class="evo-detail" id="evoDetail">
+      <div class="evo-detail" id="evoDetail" aria-live="polite">
         <div class="evo-detail-tile" style="--c1:${def.color};--c2:${def.color2}">${itemGlyph(initial)}</div>
         <div class="evo-detail-info">
           <div class="evo-detail-name">${itemName(initial)} <span class="muted small">${t('common.level')} ${initial}</span></div>
