@@ -675,6 +675,7 @@ export class UI {
             </div>
           </div>
           <div class="order-reward">
+            <span class="order-coin">${uiIcon('coin')}</span>
             ${claimed
               ? `<span>+${formatNumber(o.granted?.coins ?? rewardCoins)}</span>`
               : `<span>+${formatNumber(rewardCoins)} <span class="coin-word">${t('common.coinsWord')}</span></span><span class="xp">· +${o.reward.xp} XP</span>`}
