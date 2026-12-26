@@ -150,8 +150,8 @@
       "sell": 1,
       "mergeCoins": 0,
       "mergeXp": 0,
-      "color": "#7dd3fc",
-      "color2": "#0ea5e9",
+      "color": "#8d99a0",
+      "color2": "#57626a",
       "descRu": "Простейшая единица информации. Начало любой нейросети.",
       "descEn": "The simplest unit of information. Where every neural network begins."
     },
@@ -163,8 +163,8 @@
       "sell": 3,
       "mergeCoins": 2,
       "mergeXp": 1,
-      "color": "#86efac",
-      "color2": "#16a34a",
+      "color": "#86a982",
+      "color2": "#4c6b4f",
       "descRu": "Крошечный переключатель, открывший эру вычислений.",
       "descEn": "A tiny switch that opened the era of computing."
     },
@@ -176,8 +176,8 @@
       "sell": 8,
       "mergeCoins": 6,
       "mergeXp": 2,
-      "color": "#5eead4",
-      "color2": "#0d9488",
+      "color": "#74aca5",
+      "color2": "#3f6d69",
       "descRu": "И, ИЛИ, НЕ — из простых правил рождается логика.",
       "descEn": "AND, OR, NOT — simple rules give birth to logic."
     },
@@ -189,8 +189,8 @@
       "sell": 20,
       "mergeCoins": 15,
       "mergeXp": 3,
-      "color": "#93c5fd",
-      "color2": "#2563eb",
+      "color": "#7f99b8",
+      "color2": "#48617f",
       "descRu": "Тысячи вентилей на одном кристалле кремния.",
       "descEn": "Thousands of gates on a single silicon die."
     },
@@ -202,8 +202,8 @@
       "sell": 50,
       "mergeCoins": 38,
       "mergeXp": 4,
-      "color": "#a5b4fc",
-      "color2": "#4f46e5",
+      "color": "#8e91bd",
+      "color2": "#535785",
       "descRu": "Сердце компьютера, исполняющее миллиарды операций.",
       "descEn": "The heart of a computer, running billions of operations."
     },
@@ -215,8 +215,8 @@
       "sell": 120,
       "mergeCoins": 90,
       "mergeXp": 5,
-      "color": "#c4b5fd",
-      "color2": "#7c3aed",
+      "color": "#a88cb5",
+      "color2": "#674d79",
       "descRu": "Живая искра интеллекта, вдохновившая инженеров.",
       "descEn": "A living spark of intelligence that inspired engineers."
     },
@@ -228,8 +228,8 @@
       "sell": 300,
       "mergeCoins": 225,
       "mergeXp": 6,
-      "color": "#d8b4fe",
-      "color2": "#9333ea",
+      "color": "#bf8c7d",
+      "color2": "#7d4c43",
       "descRu": "Слои связанных нейронов учатся находить закономерности.",
       "descEn": "Layers of connected neurons learn to spot patterns."
     },
@@ -241,8 +241,8 @@
       "sell": 750,
       "mergeCoins": 560,
       "mergeXp": 7,
-      "color": "#f0abfc",
-      "color2": "#c026d3",
+      "color": "#cc9a6a",
+      "color2": "#87562f",
       "descRu": "Миллиарды параметров, понимающие человеческую речь.",
       "descEn": "Billions of parameters that understand human language."
     },
@@ -254,8 +254,8 @@
       "sell": 1800,
       "mergeCoins": 1350,
       "mergeXp": 8,
-      "color": "#fda4af",
-      "color2": "#e11d48",
+      "color": "#d4955c",
+      "color2": "#96582a",
       "descRu": "Видит, слышит, читает и рисует — все чувства в одной модели.",
       "descEn": "Sees, hears, reads and draws — all senses in one model."
     },
@@ -267,8 +267,8 @@
       "sell": 4500,
       "mergeCoins": 3400,
       "mergeXp": 9,
-      "color": "#fdba74",
-      "color2": "#ea580c",
+      "color": "#dc9d55",
+      "color2": "#9d5d20",
       "descRu": "Сам ставит цели, планирует и действует в цифровом мире.",
       "descEn": "Sets goals, plans and acts on its own in the digital world."
     },
@@ -280,8 +280,8 @@
       "sell": 11000,
       "mergeCoins": 8000,
       "mergeXp": 10,
-      "color": "#fde047",
-      "color2": "#eab308",
+      "color": "#d6b04f",
+      "color2": "#8c6d1f",
       "descRu": "Превосходит человека в любой интеллектуальной задаче.",
       "descEn": "Surpasses humans in every intellectual task."
     },
@@ -293,13 +293,111 @@
       "sell": 30000,
       "mergeCoins": 20000,
       "mergeXp": 11,
-      "color": "#fef9c3",
-      "color2": "#f59e0b",
+      "color": "#eed486",
+      "color2": "#b5862f",
       "descRu": "Точка, после которой технологии растут неудержимо. Вершина эволюции!",
       "descEn": "The point where technology grows uncontrollably. The pinnacle of evolution!"
     }
   ],
   "maxTier": 12,
+  "milestones": {
+    "note": "Разовая награда за первое открытие тира; тир 1 доступен с начала, вехи идут со 2-го по 12-й.",
+    "tiers": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "totalCoins": 30950,
+    "rewards": [
+      {
+        "tier": 2,
+        "nameRu": "Транзистор",
+        "nameEn": "Transistor",
+        "coins": 10
+      },
+      {
+        "tier": 3,
+        "nameRu": "Логический вентиль",
+        "nameEn": "Logic Gate",
+        "coins": 20
+      },
+      {
+        "tier": 4,
+        "nameRu": "Микросхема",
+        "nameEn": "Microchip",
+        "coins": 50
+      },
+      {
+        "tier": 5,
+        "nameRu": "Процессор",
+        "nameEn": "Processor",
+        "coins": 120
+      },
+      {
+        "tier": 6,
+        "nameRu": "Нейрон",
+        "nameEn": "Neuron",
+        "coins": 250
+      },
+      {
+        "tier": 7,
+        "nameRu": "Нейросеть",
+        "nameEn": "Neural Network",
+        "coins": 500
+      },
+      {
+        "tier": 8,
+        "nameRu": "Языковая модель",
+        "nameEn": "Language Model",
+        "coins": 1000
+      },
+      {
+        "tier": 9,
+        "nameRu": "Мультимодальный ИИ",
+        "nameEn": "Multimodal AI",
+        "coins": 2000
+      },
+      {
+        "tier": 10,
+        "nameRu": "Автономный агент",
+        "nameEn": "Autonomous Agent",
+        "coins": 4000
+      },
+      {
+        "tier": 11,
+        "nameRu": "Сверхразум",
+        "nameEn": "Superintelligence",
+        "coins": 8000
+      },
+      {
+        "tier": 12,
+        "nameRu": "Сингулярность",
+        "nameEn": "Singularity",
+        "coins": 15000
+      }
+    ]
+  },
+  "stats": {
+    "saveFields": [
+      "stats.merges",
+      "stats.spawns",
+      "stats.sells",
+      "stats.ordersDone",
+      "stats.adsWatched",
+      "stats.singularity",
+      "stats.playSec",
+      "stats.coinsEarned"
+    ],
+    "milestoneSaveField": "milestones (массив открытых вех 2..12)"
+  },
   "generator": {
     "levels": [
       {

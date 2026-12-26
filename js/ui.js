@@ -6,9 +6,9 @@
 import {
   BOARD_COLS, BOARD_ROWS, BOARD_SIZE, GEN_CELL, MAX_TIER, ITEM_BY_TIER, MAX_GENERATOR_LEVEL,
   ENERGY_PACK_COST, BRAIN_MAX_LEVEL, ORDER_DOUBLE_WINDOW_MS, ORDER_SLOTS, generatorConfig,
-  brainCoinMult, brainLevelRewardCoins,
+  brainCoinMult, brainLevelRewardCoins, MILESTONE_TIERS, milestoneReward,
 } from './config.js';
-import { t, itemName, itemDesc, formatNumber, formatTime, getLang } from './i18n.js';
+import { t, itemName, itemDesc, formatNumber, formatTime, formatPlayTime, getLang } from './i18n.js';
 import { uiIcon, itemGlyph, generatorGlyph, brainGlyph } from './icons.js';
 import { fx } from './fx.js';
 import { audio } from './audio.js';
@@ -119,6 +119,11 @@ export class UI {
           <span class="evo-link-label">${t('collection.open')}</span>
           <span class="evo-link-count" id="evoCount">1/${MAX_TIER}</span>
         </button>
+        <button class="evo-link" id="btnStats" type="button">
+          <span class="evo-link-ico">${uiIcon('chart')}</span>
+          <span class="evo-link-label">${t('stats.open')}</span>
+          <span class="evo-link-count" id="statsCount">0/${MILESTONE_TIERS.length}</span>
+        </button>
       </section>
 
       <section class="card shop-card">
@@ -158,6 +163,8 @@ export class UI {
     this.el.btnUpgradeGen = $('btnUpgradeGen');
     this.el.btnEvoTree = $('btnEvoTree');
     this.el.evoCount = $('evoCount');
+    this.el.btnStats = $('btnStats');
+    this.el.statsCount = $('statsCount');
     this.el.energyBadge = $('energyBadge');
     this.el.energyDesc = $('energyDesc');
     this.el.btnBuyEnergy = $('btnBuyEnergy');
@@ -166,6 +173,7 @@ export class UI {
 
     this.el.btnUpgradeGen.addEventListener('click', () => this.handlers.onUpgradeGenerator?.());
     this.el.btnEvoTree.addEventListener('click', () => this.handlers.onOpenCollection?.());
+    this.el.btnStats.addEventListener('click', () => this.handlers.onOpenStats?.());
     this.el.btnBuyEnergy.addEventListener('click', () => this.handlers.onBuyEnergy?.(false));
     this.el.btnAdEnergy.addEventListener('click', () => this.handlers.onAdEnergy?.());
     this.el.panelOrders.innerHTML = `
@@ -573,6 +581,7 @@ export class UI {
     const found = Math.max(1, Math.min(MAX_TIER, s.maxTier || 1));
     if (this.el.evoCount) this.el.evoCount.textContent = `${found}/${MAX_TIER}`;
     if (this.el.btnEvoTree) this.el.btnEvoTree.classList.toggle('is-full', found >= MAX_TIER);
+    if (this.el.statsCount) this.el.statsCount.textContent = `${(s.milestones || []).length}/${MILESTONE_TIERS.length}`;
   }
 
   _chanceChips(weights, isNext = false) {
@@ -883,6 +892,13 @@ export class UI {
     fx.floatText(c.x, c.y - this.cellSize * 0.3, `+${formatNumber(amount)}`, { color: '#ffd98a', size: 20 });
   }
 
+  /** Веха открытия тира: латунное кольцо и сумма награды над клеткой. */
+  fxMilestone(cellIndex, amount) {
+    const c = this.cellCenter(cellIndex);
+    fx.ring(c.x, c.y, '#d4af37', 30);
+    fx.floatText(c.x, c.y - this.cellSize * 0.72, `+${formatNumber(amount)}`, { color: '#fff3d6', size: 18 });
+  }
+
   fxLevelUp() {
     fx.confetti(80);
   }
@@ -1148,6 +1164,58 @@ export class UI {
         });
       },
     });
+  }
+
+  /** Панель статистики и вех открытия тиров. */
+  showStats() {
+    const s = this.state;
+    const st = s.stats;
+    const claimed = new Set(s.milestones || []);
+    const rows = [
+      [t('stats.merges'), formatNumber(st.merges)],
+      [t('stats.playtime'), formatPlayTime(st.playSec)],
+      [t('stats.coinsEarned'), formatNumber(st.coinsEarned || 0)],
+      [t('stats.orders'), formatNumber(st.ordersDone)],
+      [t('stats.spawns'), formatNumber(st.spawns)],
+      [t('stats.sells'), formatNumber(st.sells)],
+      [t('stats.ads'), formatNumber(st.adsWatched)],
+      [t('stats.singularities'), formatNumber(st.singularity)],
+    ];
+    const cards = rows.map(([label, value]) =>
+      `<div class="stat-card"><span class="stat-label">${label}</span><span class="stat-value">${value}</span></div>`).join('');
+    const topTier = Math.max(1, Math.min(MAX_TIER, s.maxTier || 1));
+    const topDef = ITEM_BY_TIER[topTier];
+    const maxCard = `<div class="stat-card stat-card-wide">
+        <span class="stat-label">${t('stats.maxTier')}</span>
+        <span class="stat-value stat-value-item"><span class="ms-tile" style="--c1:${topDef.color};--c2:${topDef.color2}">${itemGlyph(topTier)}<span class="mini-tier">${topTier}</span></span>${itemName(topTier)}</span>
+      </div>`;
+    const chips = MILESTONE_TIERS.map((tier) => {
+      const it = ITEM_BY_TIER[tier];
+      const done = claimed.has(tier);
+      const reward = milestoneReward(tier);
+      const label = `${itemName(tier)}: +${formatNumber(reward)}${done ? '' : ' (' + t('stats.milestoneLocked') + ')'}`;
+      return `<div class="ms-chip${done ? ' is-done' : ' is-locked'}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">
+        <span class="ms-tile" style="--c1:${it.color};--c2:${it.color2}">
+          ${done ? itemGlyph(tier) : uiIcon('lock')}
+          <span class="mini-tier">${tier}</span>
+        </span>
+        <span class="ms-reward">${uiIcon('coin')}${formatNumber(reward)}</span>
+        ${done ? `<span class="ms-check">${uiIcon('check')}</span>` : ''}
+      </div>`;
+    }).join('');
+    const html = `
+      <h2 class="modal-title">${t('stats.title')}</h2>
+      <p class="stats-sub">${t('stats.subtitle')}</p>
+      <div class="stats-grid">${cards}${maxCard}</div>
+      <div class="ms-section">
+        <div class="ms-head">
+          <h3 class="ms-title">${t('stats.milestones')}</h3>
+          <span class="lvl-badge gold">${claimed.size}/${MILESTONE_TIERS.length}</span>
+        </div>
+        <div class="ms-grid">${chips}</div>
+        <p class="modal-note">${t('stats.msHint')}</p>
+      </div>`;
+    this.openModal({ kind: 'stats', html, className: 'stats-modal' });
   }
 
   openLeaderboard() {

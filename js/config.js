@@ -146,6 +146,18 @@ export function orderReward(tier, count) {
   };
 }
 
+// ─── Вехи открытия технологий ────────────────────────────────────────────────
+// Разовая награда монетами за первое открытие тира. Тир 1 (Бит) доступен с начала,
+// поэтому вехи идут со 2-го по 12-й (11 вех).
+export const MILESTONE_REWARDS = {
+  2: 10, 3: 20, 4: 50, 5: 120, 6: 250, 7: 500, 8: 1000, 9: 2000, 10: 4000, 11: 8000, 12: 15000,
+};
+export const MILESTONE_TIERS = Object.keys(MILESTONE_REWARDS).map(Number);
+
+export function milestoneReward(tier) {
+  return MILESTONE_REWARDS[tier] || 0;
+}
+
 // ─── Стартовые значения ──────────────────────────────────────────────────────
 export const START_COINS = 0;
 export const START_ENERGY = 30;

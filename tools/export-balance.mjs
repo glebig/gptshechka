@@ -14,6 +14,7 @@ import {
   ORDER_SLOTS, ORDER_DOUBLE_WINDOW_MS, ORDER_REWARD_MULT, ORDER_REWARD_FLAT, ORDER_MAX_TIER,
   START_COINS, START_ENERGY, FULLSCREEN_AD_COOLDOWN_MS, FULLSCREEN_AD_MIN_SESSION_MS,
   LEADERBOARD_NAME, SAVE_FLUSH_DEBOUNCE_MS, generatorConfig, ITEM_BY_TIER,
+  MILESTONE_REWARDS, MILESTONE_TIERS,
 } from '../js/config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -86,6 +87,21 @@ const balance = {
     color: it.color, color2: it.color2, descRu: it.descRu, descEn: it.descEn,
   })),
   maxTier: MAX_TIER,
+  milestones: {
+    note: 'Разовая награда за первое открытие тира; тир 1 доступен с начала, вехи идут со 2-го по 12-й.',
+    tiers: MILESTONE_TIERS,
+    totalCoins: MILESTONE_TIERS.reduce((sum, tier) => sum + MILESTONE_REWARDS[tier], 0),
+    rewards: MILESTONE_TIERS.map((tier) => ({
+      tier,
+      nameRu: ITEM_BY_TIER[tier].nameRu,
+      nameEn: ITEM_BY_TIER[tier].nameEn,
+      coins: MILESTONE_REWARDS[tier],
+    })),
+  },
+  stats: {
+    saveFields: ['stats.merges', 'stats.spawns', 'stats.sells', 'stats.ordersDone', 'stats.adsWatched', 'stats.singularity', 'stats.playSec', 'stats.coinsEarned'],
+    milestoneSaveField: 'milestones (массив открытых вех 2..12)',
+  },
   generator: { levels: generatorTable, maxLevel: MAX_GENERATOR_LEVEL },
   orders: {
     slots: ORDER_SLOTS,

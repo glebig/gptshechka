@@ -7,7 +7,7 @@ import {
   VERSION, BOARD_SIZE, GEN_CELL, ENERGY_REGEN_MS, ENERGY_PACK_COST, ENERGY_PACK_SIZE, ENERGY_PER_AD,
   BRAIN_MAX_LEVEL, ITEM_BY_TIER, ITEMS, MAX_TIER, GENERATOR_LEVELS, MAX_GENERATOR_LEVEL, generatorConfig,
   brainXpNeed, brainCoinMult, brainLevelRewardCoins, ORDER_SLOTS, ORDER_DOUBLE_WINDOW_MS, ORDER_MAX_TIER,
-  orderReward, START_COINS, START_ENERGY,
+  orderReward, START_COINS, START_ENERGY, milestoneReward,
 } from './config.js';
 
 /** @typedef {{ uid: number, tier: number }} CellItem */
@@ -36,6 +36,34 @@ export function pickWeighted(weights, rng) {
 }
 
 // ─── Производные величины ────────────────────────────────────────────────────
+
+/** Начисляет монеты и ведёт суммарный счётчик заработанного (для статистики и достижений). */
+export function earnCoins(state, amount) {
+  const n = Math.max(0, Math.floor(Number(amount) || 0));
+  if (!n) return 0;
+  state.coins += n;
+  state.stats.coinsEarned = (state.stats.coinsEarned || 0) + n;
+  return n;
+}
+
+/**
+ * Выдаёт разовые награды за вехи впервые открытых тиров (2..MAX_TIER).
+ * Возвращает список выданных вех: [{ tier, coins }].
+ */
+export function grantMilestones(state) {
+  const granted = [];
+  const top = Math.min(state.maxTier, MAX_TIER);
+  for (let tier = 2; tier <= top; tier++) {
+    if (state.milestones.includes(tier)) continue;
+    const coins = milestoneReward(tier);
+    if (!coins) continue;
+    state.milestones.push(tier);
+    earnCoins(state, coins);
+    granted.push({ tier, coins });
+  }
+  if (granted.length > 1) state.milestones.sort((a, b) => a - b);
+  return granted;
+}
 
 export function getMaxEnergy(state) {
   return generatorConfig(state.generatorLevel).maxEnergy;
@@ -146,7 +174,7 @@ export function addXp(state, xp, now) {
     state.brainXp -= need;
     state.brainLevel++;
     const coins = brainLevelRewardCoins(state.brainLevel);
-    state.coins += coins;
+    earnCoins(state, coins);
     addEnergy(state, getMaxEnergy(state), now);
     levels.push({ level: state.brainLevel, coins });
   }
@@ -189,10 +217,11 @@ export function trySpawn(state, rng, now) {
   const item = { uid: state.nextUid++, tier };
   state.board[cell] = item;
   if (tier > state.maxTier) state.maxTier = tier;
+  const milestones = grantMilestones(state);
   state.stats.spawns++;
   if (state.tutorial === 0) state.tutorial = 1;
   if (tier > MAX_TIER) throw new Error('Spawned tier beyond MAX_TIER');
-  return { ok: true, tier, cell, uid: item.uid };
+  return { ok: true, tier, cell, uid: item.uid, milestones };
 }
 
 // ─── Действия с предметами ───────────────────────────────────────────────────
@@ -229,19 +258,20 @@ export function tryMove(state, from, to, now) {
   state.board[from] = null;
 
   const coins = Math.round(def.mergeCoins * getCoinMult(state));
-  state.coins += coins;
+  earnCoins(state, coins);
   const xp = def.mergeXp;
   const levels = addXp(state, xp, now);
   const levelCoins = levels.reduce((s, l) => s + l.coins, 0);
 
   state.stats.merges++;
   if (newTier > state.maxTier) state.maxTier = newTier;
+  const milestones = grantMilestones(state);
   if (newTier === MAX_TIER) state.stats.singularity++;
   if (state.tutorial <= 1) state.tutorial = 2;
 
   return {
     ok: true, action: 'merge', from, to, newTier, item: merged,
-    coins: coins + levelCoins, mergeCoins: coins, xp, levels,
+    coins: coins + levelCoins, mergeCoins: coins, xp, levels, milestones,
     src, dst,
   };
 }
@@ -257,7 +287,7 @@ export function sellItem(state, cell) {
   const def = ITEM_BY_TIER[item.tier];
   const coins = Math.round(def.sell * getCoinMult(state));
   state.board[cell] = null;
-  state.coins += coins;
+  earnCoins(state, coins);
   state.stats.sells++;
   return { ok: true, coins, tier: item.tier };
 }
@@ -338,7 +368,7 @@ export function claimOrder(state, orderId, now) {
   const mult = getCoinMult(state);
   const coins = Math.round(order.reward.coins * mult);
   const xp = order.reward.xp;
-  state.coins += coins;
+  earnCoins(state, coins);
   const levels = addXp(state, xp, now);
   const levelCoins = levels.reduce((s, l) => s + l.coins, 0);
 
@@ -363,10 +393,10 @@ export function doubleOrder(state, orderId, rng, now) {
   if (order.status !== 'claimed' || !order.granted) return { ok: false, reason: 'inactive' };
 
   const bonus = { coins: order.granted.coins, xp: order.granted.xp };
-  state.coins += bonus.coins;
+  earnCoins(state, bonus.coins);
   const levels = addXp(state, bonus.xp, now);
   const levelCoins = levels.reduce((s, l) => s + l.coins, 0);
-  if (levelCoins) state.coins += levelCoins;
+  if (levelCoins) earnCoins(state, levelCoins);
 
   const fresh = makeOrder(state, rng, now);
   state.orders[idx] = fresh;
@@ -417,7 +447,8 @@ export function createInitialState(now, rng) {
     orders: [],
     nextOrderId: 1,
     tutorial: 0,
-    stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0 },
+    stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0, coinsEarned: 0 },
+    milestones: [],
     settings: { sound: true },
     updatedAt: now,
   };
@@ -445,7 +476,8 @@ export function sanitizeState(raw, now, rng) {
     orders: [],
     nextOrderId: 1,
     tutorial: clampInt(raw.tutorial, 0, 3, 0),
-    stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0 },
+    stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0, coinsEarned: 0 },
+    milestones: [],
     settings: { sound: true },
     updatedAt: isFiniteNum(raw.updatedAt) ? raw.updatedAt : now,
   };
@@ -455,7 +487,14 @@ export function sanitizeState(raw, now, rng) {
 
   const rawStats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
   for (const k of Object.keys(s.stats)) {
-    s.stats[k] = Math.max(0, Math.floor(isFiniteNum(rawStats[k]) ? rawStats[k] : 0));
+    if (k === 'playSec') {
+      s.stats.playSec = isFiniteNum(rawStats.playSec) ? Math.max(0, rawStats.playSec) : 0;
+    } else if (k === 'coinsEarned') {
+      // Старые сохранения без счётчика: считаем заработанным хотя бы текущий баланс.
+      s.stats.coinsEarned = Math.max(0, Math.floor(isFiniteNum(rawStats.coinsEarned) ? rawStats.coinsEarned : s.coins));
+    } else {
+      s.stats[k] = Math.max(0, Math.floor(isFiniteNum(rawStats[k]) ? rawStats[k] : 0));
+    }
   }
   if (raw.settings && typeof raw.settings === 'object') {
     s.settings.sound = raw.settings.sound !== false;
@@ -491,6 +530,22 @@ export function sanitizeState(raw, now, rng) {
     isFiniteNum(raw.nextUid) ? Math.floor(raw.nextUid) : 1,
   );
   s.nextOrderId = Math.max(1, isFiniteNum(raw.nextOrderId) ? Math.floor(raw.nextOrderId) : 1);
+
+  // Вехи: сохраняем только валидные тиры не выше открытого.
+  // Старые сохранения без поля milestones не получают ретро-награды — уже открытые тиры считаются закрытыми.
+  if (Array.isArray(raw.milestones)) {
+    const seenMs = new Set();
+    for (const t of raw.milestones) {
+      const tier = isFiniteNum(t) ? Math.floor(t) : 0;
+      if (tier >= 2 && tier <= s.maxTier && tier <= MAX_TIER && !seenMs.has(tier)) {
+        seenMs.add(tier);
+        s.milestones.push(tier);
+      }
+    }
+    s.milestones.sort((a, b) => a - b);
+  } else {
+    for (let tier = 2; tier <= s.maxTier && tier <= MAX_TIER; tier++) s.milestones.push(tier);
+  }
 
   // Заказы
   const validOrders = [];

@@ -28,6 +28,23 @@ const DICT = {
     'collection.hint': 'Нажми на открытую технологию, чтобы узнать о ней',
     'collection.maxed': 'Все технологии открыты — ты достиг Сингулярности!',
 
+    'stats.open': 'Статистика',
+    'stats.title': 'Статистика',
+    'stats.subtitle': 'Твои успехи в эволюции',
+    'stats.merges': 'Слияний',
+    'stats.playtime': 'Время в игре',
+    'stats.coinsEarned': 'Заработано монет',
+    'stats.orders': 'Заказов сдано',
+    'stats.spawns': 'Создано предметов',
+    'stats.sells': 'Продано предметов',
+    'stats.ads': 'Просмотрено рекламы',
+    'stats.singularities': 'Создано Сингулярностей',
+    'stats.maxTier': 'Максимальная технология',
+    'stats.milestones': 'Вехи открытий',
+    'stats.milestoneReward': '+{coins}',
+    'stats.milestoneLocked': 'Закрыто',
+    'stats.msHint': 'Каждая веха выдаётся один раз — за первое открытие технологии.',
+
     'common.level': 'Ур.',
     'common.max': 'МАКС',
     'common.close': 'Закрыть',
@@ -158,6 +175,8 @@ const DICT = {
     'toast.maxTier': 'Это максимальный уровень',
     'toast.noAdsYet': 'Реклама ещё не готова, попробуй чуть позже',
     'toast.newTech': 'Новая технология: {name}!',
+    'toast.milestone': 'Веха: {name} — +{coins} монет',
+    'toast.milestones': 'Вехи открыты: {n} — +{coins} монет',
 
     'modal.singularity.title': 'Сингулярность создана!',
     'modal.singularity.text': 'Ты прошёл путь от первого бита до вершины эволюции искусственного интеллекта.',
@@ -190,6 +209,23 @@ const DICT = {
     'collection.lockedName': '???',
     'collection.hint': 'Tap a discovered technology to learn about it',
     'collection.maxed': 'All technologies discovered — you have reached the Singularity!',
+
+    'stats.open': 'Statistics',
+    'stats.title': 'Statistics',
+    'stats.subtitle': 'Your evolution progress',
+    'stats.merges': 'Merges',
+    'stats.playtime': 'Play time',
+    'stats.coinsEarned': 'Coins earned',
+    'stats.orders': 'Orders completed',
+    'stats.spawns': 'Items created',
+    'stats.sells': 'Items sold',
+    'stats.ads': 'Ads watched',
+    'stats.singularities': 'Singularities created',
+    'stats.maxTier': 'Top technology',
+    'stats.milestones': 'Unlock milestones',
+    'stats.milestoneReward': '+{coins}',
+    'stats.milestoneLocked': 'Locked',
+    'stats.msHint': 'Each milestone pays out once, the first time you unlock that tier.',
 
     'common.level': 'Lv.',
     'common.max': 'MAX',
@@ -321,6 +357,8 @@ const DICT = {
     'toast.maxTier': 'This is the maximum level',
     'toast.noAdsYet': 'Ad is not ready yet, try a bit later',
     'toast.newTech': 'New technology: {name}!',
+    'toast.milestone': 'Milestone: {name} — +{coins} coins',
+    'toast.milestones': 'Milestones unlocked: {n} — +{coins} coins',
 
     'modal.singularity.title': 'Singularity created!',
     'modal.singularity.text': 'You have journeyed from the first bit to the pinnacle of artificial intelligence.',
@@ -377,6 +415,22 @@ export function formatNumber(n) {
   if (v >= 1_000_000) return (v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1).replace('.', current === 'ru' ? ',' : '.') + 'M';
   if (v >= 100_000) return Math.round(v / 1000) + 'K';
   return v.toLocaleString(current === 'ru' ? 'ru-RU' : 'en-US').replace(/\u00A0/g, ' ');
+}
+
+/** Длительность игры в человекочитаемом виде: «45 с», «12 мин 5 с», «1 ч 23 мин» / «45s», «12m 5s», «1h 23m». */
+export function formatPlayTime(sec) {
+  const total = Math.max(0, Math.floor(Number(sec) || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (current === 'ru') {
+    if (h > 0) return `${h} ч ${m} мин`;
+    if (m > 0) return `${m} мин ${s} с`;
+    return `${s} с`;
+  }
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
 }
 
 export function formatTime(ms) {

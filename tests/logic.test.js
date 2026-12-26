@@ -9,7 +9,7 @@ import {
 import {
   BOARD_SIZE, GEN_CELL, ENERGY_REGEN_MS, ENERGY_PACK_COST, MAX_TIER, BRAIN_MAX_LEVEL,
   ORDER_DOUBLE_WINDOW_MS, ORDER_SLOTS, brainXpNeed, brainCoinMult, generatorConfig,
-  orderReward, brainLevelRewardCoins, GENERATOR_LEVELS, ITEMS, ITEM_BY_TIER,
+  orderReward, brainLevelRewardCoins, GENERATOR_LEVELS, ITEMS, ITEM_BY_TIER, MILESTONE_REWARDS,
 } from '../js/config.js';
 
 const NOW = 1_700_000_000_000;
@@ -147,7 +147,8 @@ test('слияние: награды, опыт, обновление maxTier', (
   assert.equal(s.board[0], null);
   assert.equal(r.coins, 2);
   assert.equal(r.xp, 1);
-  assert.equal(s.coins, 2);
+  // 2 монеты за слияние + 10 за веху первого открытия тира 2
+  assert.equal(s.coins, 2 + MILESTONE_REWARDS[2]);
   assert.equal(s.brainXp, 1);
   assert.equal(s.maxTier, 2);
   assert.equal(s.stats.merges, 1);

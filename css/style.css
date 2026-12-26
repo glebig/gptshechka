@@ -823,6 +823,7 @@ body.is-paused .hint-bubble { animation-play-state: paused !important; }
   transition: background 0.15s, border-color 0.15s, transform 0.12s;
 }
 .evo-link:hover { background: #2c2a29; border-color: var(--brass); }
+.evo-link + .evo-link { margin-top: 6px; }
 .evo-link:active { transform: translateY(2px); box-shadow: none; }
 .evo-link-ico { width: 16px; height: 16px; flex: 0 0 16px; display: inline-flex; color: var(--amber); }
 .evo-link-ico svg { width: 100%; height: 100%; }
@@ -1004,7 +1005,7 @@ body.is-paused .hint-bubble { animation-play-state: paused !important; }
   .panel-left .card { flex: 0 0 auto; width: min(78vw, 280px); padding: 10px 11px; }
   .panel-left .brain-ico { width: 38px; height: 38px; flex-basis: 38px; }
   .brain-next { display: none; }
-  .evo-link { margin-top: 7px; min-height: 30px; font-size: 11.5px; padding: 4px 8px; }
+  .evo-link { margin-top: 5px; min-height: 26px; font-size: 11px; padding: 3px 8px; }
   .shop-desc { display: none; }
   .chances { margin: 5px 0 7px; }
   .order-reward { font-size: 12px; }
@@ -1377,6 +1378,32 @@ body.is-paused .hint-bubble { animation-play-state: paused !important; }
 .evo-detail-desc { margin-top: 3px; font-size: 12px; line-height: 1.4; color: #c9bfa9; }
 .collection-modal .modal-note { margin-top: 9px; }
 
+/* Статистика и вехи */
+.modal.stats-modal { width: min(100%, 480px); }
+.stats-sub { margin: -3px 0 10px; text-align: center; font-size: 12.5px; color: var(--muted); }
+.stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.stat-card { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 9px; background: #22222a; border: 1px solid var(--stroke-soft); min-width: 0; }
+.stat-card-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.stat-label { font-size: 11px; color: var(--muted); font-weight: 700; }
+.stat-value { font-family: var(--font-display); font-size: 16px; font-weight: 700; color: #ffd98a; font-variant-numeric: tabular-nums; line-height: 1.2; overflow-wrap: anywhere; }
+.stat-value-item { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-body); font-size: 13.5px; color: #f3e9d4; text-align: right; }
+.ms-section { margin-top: 12px; }
+.ms-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.ms-title { margin: 0; font-family: var(--font-display); font-size: 13px; font-weight: 600; color: #f3e9d4; }
+.ms-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ms-chip { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px 5px; border-radius: 9px; background: #22222a; border: 1px solid var(--stroke-soft); }
+.ms-chip.is-done { border-color: #7e6b34; background: linear-gradient(180deg, rgba(255, 179, 71, 0.08), transparent 65%), #22222a; }
+.ms-chip.is-locked .ms-tile { filter: saturate(0.28) brightness(0.72); }
+.ms-chip.is-locked .ms-reward { color: var(--muted); }
+.ms-tile { position: relative; width: 40px; height: 40px; border-radius: 9px; display: grid; place-items: center; padding: 6px; color: #f6eddb; background: linear-gradient(160deg, var(--c1, #8b8f98), var(--c2, #4e535c)); box-shadow: inset 0 0 0 1px rgba(255, 240, 210, 0.24), inset 0 -2px 0 rgba(0, 0, 0, 0.22), 0 2px 0 rgba(8, 8, 12, 0.5); }
+.ms-tile > svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 1px 0 rgba(16, 12, 8, 0.4)); }
+.ms-tile > .ui-ico { width: 20px; height: 20px; filter: none; }
+.ms-tile .mini-tier { position: absolute; right: 2px; bottom: 2px; min-width: 13px; height: 13px; padding: 0 2px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 8px; font-weight: 700; line-height: 1; color: #201a10; background: #f0e6d2; }
+.ms-reward { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 800; color: #ffd98a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ms-reward .ui-ico { width: 12px; height: 12px; color: var(--brass); }
+.ms-check { position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #18220f; box-shadow: 0 1px 0 #3d573a; }
+.ms-check .ui-ico { width: 11px; height: 11px; }
+
 /* Компактные модалки на небольших экранах и в ландшафте */
 @media (max-width: 480px), (max-height: 720px) {
   .modal-root { padding: 10px; }
@@ -1401,6 +1428,16 @@ body.is-paused .hint-bubble { animation-play-state: paused !important; }
   .singularity-text { font-size: 13px; margin-bottom: 9px; }
   .singularity-stat { height: 30px; font-size: 12px; }
   .modal-title { font-size: 16px; }
+  .stats-modal .modal-title { font-size: 15px; margin-bottom: 4px; }
+  .stats-sub { margin-bottom: 7px; font-size: 11.5px; }
+  .stats-grid { gap: 5px; }
+  .stat-card { padding: 6px 8px; }
+  .stat-value { font-size: 14px; }
+  .ms-section { margin-top: 8px; }
+  .ms-grid { gap: 5px; }
+  .ms-title { font-size: 12px; }
+  .ms-chip { padding: 5px 2px 4px; gap: 3px; }
+  .ms-tile { width: 34px; height: 34px; padding: 5px; }
 }
 
 /* Помощь */

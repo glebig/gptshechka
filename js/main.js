@@ -192,6 +192,19 @@ function haptic(ms) {
   } catch { /* ignore */ }
 }
 
+/** Показывает тост о выданных вехах и эффект над клеткой; возвращает true, если вехи были. */
+function notifyMilestones(milestones, cellIndex) {
+  if (!milestones || !milestones.length) return false;
+  const total = milestones.reduce((sum, m) => sum + m.coins, 0);
+  if (milestones.length === 1) {
+    ui.toast(t('toast.milestone', { name: itemName(milestones[0].tier), coins: formatNumber(total) }), 'success', 3200);
+  } else {
+    ui.toast(t('toast.milestones', { n: milestones.length, coins: formatNumber(total) }), 'success', 3200);
+  }
+  if (cellIndex != null) ui.fxMilestone(cellIndex, total);
+  return true;
+}
+
 function onSpawn() {
   if (isPaused() || ui.isModalOpen || sdk.adBusy) return;
   const now = Date.now();
@@ -220,7 +233,8 @@ function onSpawn() {
   ui.bumpGenerator();
   audio.play('spawn');
   haptic(6);
-  if (state.maxTier > prevMax && state.maxTier < MAX_TIER) {
+  const hasMs = notifyMilestones(res.milestones, res.cell);
+  if (state.maxTier > prevMax && state.maxTier < MAX_TIER && !hasMs) {
     ui.toast(t('toast.newTech', { name: itemName(state.maxTier) }), 'success', 2600);
   }
   commit();
@@ -251,9 +265,11 @@ function onMove(from, to) {
     audio.play('merge', { tier: res.newTier });
     haptic(res.newTier >= 8 ? 22 : 9);
     commit();
-    if (state.maxTier > prevMax && res.newTier < MAX_TIER) {
+    const msHit = res.milestones && res.milestones.some((m) => m.tier === res.newTier);
+    if (state.maxTier > prevMax && res.newTier < MAX_TIER && !msHit) {
       ui.toast(t('toast.newTech', { name: itemName(res.newTier) }), 'success', 2600);
     }
+    notifyMilestones(res.milestones, res.to);
     if (res.newTier === MAX_TIER) {
       ui.showSingularity({ count: state.stats.singularity });
     }
@@ -468,6 +484,12 @@ function onOpenCollection() {
   ui.openCollection();
 }
 
+function onOpenStats() {
+  if (isPaused() || ui.isModalOpen) return;
+  audio.play('click');
+  ui.showStats();
+}
+
 function resetProgress() {
   const sound = state.settings.sound !== false;
   pendingLevelUps.length = 0;
@@ -507,6 +529,7 @@ const handlers = {
   onToggleSound,
   onOpenHelp,
   onOpenCollection,
+  onOpenStats,
   onOpenLeaderboard,
   onEnergyPill,
   onCoinPill: () => {},

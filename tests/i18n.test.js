@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveLang, setLang, getLang, t, itemName, itemDesc, formatNumber, formatTime } from '../js/i18n.js';
+import { resolveLang, setLang, getLang, t, itemName, itemDesc, formatNumber, formatTime, formatPlayTime } from '../js/i18n.js';
 import { ITEMS, MAX_TIER } from '../js/config.js';
 import { itemGlyph, generatorGlyph, brainGlyph, uiIcon, ITEM_ICON_COUNT } from '../js/icons.js';
 
@@ -56,6 +56,15 @@ test('форматирование чисел и времени', () => {
   assert.equal(formatTime(12_000), '0:12');
   assert.equal(formatTime(61_000), '1:01');
   assert.equal(formatTime(59_999), '1:00');
+  assert.equal(formatPlayTime(0), '0 с');
+  assert.equal(formatPlayTime(45), '45 с');
+  assert.equal(formatPlayTime(65), '1 мин 5 с');
+  assert.equal(formatPlayTime(3720), '1 ч 2 мин');
+  setLang('en');
+  assert.equal(formatPlayTime(45), '45s');
+  assert.equal(formatPlayTime(65), '1m 5s');
+  assert.equal(formatPlayTime(3720), '1h 2m');
+  setLang('ru');
 });
 
 test('SVG-иконки: 12 предметов, генератор, мозг и все UI-иконки', () => {
