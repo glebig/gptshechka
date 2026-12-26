@@ -45,6 +45,47 @@ const DICT = {
     'stats.milestoneLocked': 'Закрыто',
     'stats.msHint': 'Каждая веха выдаётся один раз — за первое открытие технологии.',
 
+    'ach.open': 'Достижения',
+    'ach.title': 'Достижения',
+    'ach.subtitle': 'Открыто {n} из {total}',
+    'ach.done': 'Получено',
+    'ach.first_merge.title': 'Первый шаг',
+    'ach.first_merge.desc': 'Слей два одинаковых предмета впервые.',
+    'ach.spawns_100.title': 'Генератор идей',
+    'ach.spawns_100.desc': 'Создай 100 предметов в Дата-центре.',
+    'ach.sells_50.title': 'Умелый торговец',
+    'ach.sells_50.desc': 'Продай 50 предметов.',
+    'ach.orders_10.title': 'Надёжный поставщик',
+    'ach.orders_10.desc': 'Сдай 10 заказов.',
+    'ach.brain_5.title': 'Прокачка мозга',
+    'ach.brain_5.desc': 'Достигни 5-го уровня ИИ-мозга.',
+    'ach.tier_5.title': 'Процессор',
+    'ach.tier_5.desc': 'Открой технологию «Процессор».',
+    'ach.ads_10.title': 'Щедрый спонсор',
+    'ach.ads_10.desc': 'Посмотри 10 роликов за вознаграждение.',
+    'ach.time_30m.title': 'Преданный исследователь',
+    'ach.time_30m.desc': 'Проведи в игре 30 минут.',
+    'ach.coins_10k.title': 'Золотой запас',
+    'ach.coins_10k.desc': 'Заработай 10 000 монет.',
+    'ach.gen_5.title': 'Максимум мощности',
+    'ach.gen_5.desc': 'Улучши Дата-центр до 5-го уровня.',
+    'ach.merges_100.title': 'Серийный синтез',
+    'ach.merges_100.desc': 'Соверши 100 слияний.',
+    'ach.tier_8.title': 'Языковая модель',
+    'ach.tier_8.desc': 'Открой технологию «Языковая модель».',
+    'ach.brain_15.title': 'Почти разум',
+    'ach.brain_15.desc': 'Достигни 15-го уровня ИИ-мозга.',
+    'ach.orders_100.title': 'Промышленный масштаб',
+    'ach.orders_100.desc': 'Сдай 100 заказов.',
+    'ach.merges_1000.title': 'Архитектор эволюции',
+    'ach.merges_1000.desc': 'Соверши 1000 слияний.',
+    'ach.tier_10.title': 'Автономный агент',
+    'ach.tier_10.desc': 'Открой технологию «Автономный агент».',
+    'ach.milestones_11.title': 'Коллекционер открытий',
+    'ach.milestones_11.desc': 'Открой все 11 вех технологий.',
+    'ach.singularity.title': 'Сингулярность',
+    'ach.singularity.desc': 'Создай Сингулярность.',
+
     'common.level': 'Ур.',
     'common.max': 'МАКС',
     'common.close': 'Закрыть',
@@ -177,6 +218,8 @@ const DICT = {
     'toast.newTech': 'Новая технология: {name}!',
     'toast.milestone': 'Веха: {name} — +{coins} монет',
     'toast.milestones': 'Вехи открыты: {n} — +{coins} монет',
+    'toast.achievement': 'Достижение: {name} — +{coins} монет',
+    'toast.achievements': 'Достижений открыто: {n} — +{coins} монет',
 
     'modal.singularity.title': 'Сингулярность создана!',
     'modal.singularity.text': 'Ты прошёл путь от первого бита до вершины эволюции искусственного интеллекта.',
@@ -226,6 +269,47 @@ const DICT = {
     'stats.milestoneReward': '+{coins}',
     'stats.milestoneLocked': 'Locked',
     'stats.msHint': 'Each milestone pays out once, the first time you unlock that tier.',
+
+    'ach.open': 'Achievements',
+    'ach.title': 'Achievements',
+    'ach.subtitle': '{n} of {total} unlocked',
+    'ach.done': 'Unlocked',
+    'ach.first_merge.title': 'First Step',
+    'ach.first_merge.desc': 'Merge two identical items for the first time.',
+    'ach.spawns_100.title': 'Idea Generator',
+    'ach.spawns_100.desc': 'Create 100 items at the Data Center.',
+    'ach.sells_50.title': 'Sharp Trader',
+    'ach.sells_50.desc': 'Sell 50 items.',
+    'ach.orders_10.title': 'Reliable Supplier',
+    'ach.orders_10.desc': 'Deliver 10 orders.',
+    'ach.brain_5.title': 'Brain Boost',
+    'ach.brain_5.desc': 'Reach AI Brain level 5.',
+    'ach.tier_5.title': 'Processor',
+    'ach.tier_5.desc': 'Unlock the Processor technology.',
+    'ach.ads_10.title': 'Generous Sponsor',
+    'ach.ads_10.desc': 'Watch 10 rewarded ads.',
+    'ach.time_30m.title': 'Dedicated Researcher',
+    'ach.time_30m.desc': 'Spend 30 minutes in the game.',
+    'ach.coins_10k.title': 'Golden Reserve',
+    'ach.coins_10k.desc': 'Earn 10,000 coins.',
+    'ach.gen_5.title': 'Full Power',
+    'ach.gen_5.desc': 'Upgrade the Data Center to level 5.',
+    'ach.merges_100.title': 'Mass Synthesis',
+    'ach.merges_100.desc': 'Perform 100 merges.',
+    'ach.tier_8.title': 'Language Model',
+    'ach.tier_8.desc': 'Unlock the Language Model technology.',
+    'ach.brain_15.title': 'Almost Sentient',
+    'ach.brain_15.desc': 'Reach AI Brain level 15.',
+    'ach.orders_100.title': 'Industrial Scale',
+    'ach.orders_100.desc': 'Deliver 100 orders.',
+    'ach.merges_1000.title': 'Architect of Evolution',
+    'ach.merges_1000.desc': 'Perform 1000 merges.',
+    'ach.tier_10.title': 'Autonomous Agent',
+    'ach.tier_10.desc': 'Unlock the Autonomous Agent technology.',
+    'ach.milestones_11.title': 'Milestone Collector',
+    'ach.milestones_11.desc': 'Unlock all 11 technology milestones.',
+    'ach.singularity.title': 'Singularity',
+    'ach.singularity.desc': 'Create the Singularity.',
 
     'common.level': 'Lv.',
     'common.max': 'MAX',
@@ -359,6 +443,8 @@ const DICT = {
     'toast.newTech': 'New technology: {name}!',
     'toast.milestone': 'Milestone: {name} — +{coins} coins',
     'toast.milestones': 'Milestones unlocked: {n} — +{coins} coins',
+    'toast.achievement': 'Achievement: {name} — +{coins} coins',
+    'toast.achievements': 'Achievements unlocked: {n} — +{coins} coins',
 
     'modal.singularity.title': 'Singularity created!',
     'modal.singularity.text': 'You have journeyed from the first bit to the pinnacle of artificial intelligence.',
@@ -424,12 +510,12 @@ export function formatPlayTime(sec) {
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
   if (current === 'ru') {
-    if (h > 0) return `${h} ч ${m} мин`;
-    if (m > 0) return `${m} мин ${s} с`;
+    if (h > 0) return m > 0 ? `${h} ч ${m} мин` : `${h} ч`;
+    if (m > 0) return s > 0 ? `${m} мин ${s} с` : `${m} мин`;
     return `${s} с`;
   }
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s}s`;
+  if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  if (m > 0) return s > 0 ? `${m}m ${s}s` : `${m}m`;
   return `${s}s`;
 }
 

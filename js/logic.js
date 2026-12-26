@@ -7,7 +7,7 @@ import {
   VERSION, BOARD_SIZE, GEN_CELL, ENERGY_REGEN_MS, ENERGY_PACK_COST, ENERGY_PACK_SIZE, ENERGY_PER_AD,
   BRAIN_MAX_LEVEL, ITEM_BY_TIER, ITEMS, MAX_TIER, GENERATOR_LEVELS, MAX_GENERATOR_LEVEL, generatorConfig,
   brainXpNeed, brainCoinMult, brainLevelRewardCoins, ORDER_SLOTS, ORDER_DOUBLE_WINDOW_MS, ORDER_MAX_TIER,
-  orderReward, START_COINS, START_ENERGY, milestoneReward,
+  orderReward, START_COINS, START_ENERGY, milestoneReward, ACHIEVEMENTS, ACHIEVEMENT_BY_ID,
 } from './config.js';
 
 /** @typedef {{ uid: number, tier: number }} CellItem */
@@ -63,6 +63,46 @@ export function grantMilestones(state) {
   }
   if (granted.length > 1) state.milestones.sort((a, b) => a - b);
   return granted;
+}
+
+function achievementValueRaw(state, ach) {
+  if (ach.metric === 'milestones') return (state.milestones || []).length;
+  if (state.stats && typeof state.stats[ach.metric] === 'number') return state.stats[ach.metric];
+  const v = state[ach.metric];
+  return typeof v === 'number' ? v : 0;
+}
+
+/** Текущее значение метрики достижения (для прогресса в UI). */
+export function achievementValue(state, ach) {
+  return achievementValueRaw(state, ach);
+}
+
+/** Прогресс достижения: [0..target]. */
+export function achievementProgress(state, ach) {
+  return Math.min(ach.target, Math.max(0, achievementValueRaw(state, ach)));
+}
+
+/**
+ * Проверяет все достижения и выдаёт награды за новые. Идемпотентна.
+ * Повторяет проход, пока награды за монеты не откроют достижение по coinsEarned.
+ * Возвращает список новых достижений: [{ id, reward }].
+ */
+export function checkAchievements(state) {
+  if (!Array.isArray(state.achievements)) state.achievements = [];
+  const unlocked = [];
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const a of ACHIEVEMENTS) {
+      if (state.achievements.includes(a.id)) continue;
+      if (achievementValueRaw(state, a) < a.target) continue;
+      state.achievements.push(a.id);
+      earnCoins(state, a.reward);
+      unlocked.push({ id: a.id, reward: a.reward });
+      changed = true;
+    }
+  }
+  return unlocked;
 }
 
 export function getMaxEnergy(state) {
@@ -199,7 +239,8 @@ export function upgradeGenerator(state, now) {
   state.generatorLevel = next.level;
   // При переходе на новый уровень максимальная энергия растёт.
   addEnergy(state, 0, now);
-  return { ok: true, level: next.level, cost: next.upgradeCost, maxEnergy: getMaxEnergy(state) };
+  const achievements = checkAchievements(state);
+  return { ok: true, level: next.level, cost: next.upgradeCost, maxEnergy: getMaxEnergy(state), achievements };
 }
 
 /**
@@ -221,7 +262,8 @@ export function trySpawn(state, rng, now) {
   state.stats.spawns++;
   if (state.tutorial === 0) state.tutorial = 1;
   if (tier > MAX_TIER) throw new Error('Spawned tier beyond MAX_TIER');
-  return { ok: true, tier, cell, uid: item.uid, milestones };
+  const achievements = checkAchievements(state);
+  return { ok: true, tier, cell, uid: item.uid, milestones, achievements };
 }
 
 // ─── Действия с предметами ───────────────────────────────────────────────────
@@ -268,10 +310,11 @@ export function tryMove(state, from, to, now) {
   const milestones = grantMilestones(state);
   if (newTier === MAX_TIER) state.stats.singularity++;
   if (state.tutorial <= 1) state.tutorial = 2;
+  const achievements = checkAchievements(state);
 
   return {
     ok: true, action: 'merge', from, to, newTier, item: merged,
-    coins: coins + levelCoins, mergeCoins: coins, xp, levels, milestones,
+    coins: coins + levelCoins, mergeCoins: coins, xp, levels, milestones, achievements,
     src, dst,
   };
 }
@@ -289,7 +332,8 @@ export function sellItem(state, cell) {
   state.board[cell] = null;
   earnCoins(state, coins);
   state.stats.sells++;
-  return { ok: true, coins, tier: item.tier };
+  const achievements = checkAchievements(state);
+  return { ok: true, coins, tier: item.tier, achievements };
 }
 
 // ─── Заказы ──────────────────────────────────────────────────────────────────
@@ -377,9 +421,10 @@ export function claimOrder(state, orderId, now) {
   order.granted = { coins: coins + levelCoins, xp };
   state.stats.ordersDone++;
   if (state.tutorial <= 2) state.tutorial = 3;
+  const achievements = checkAchievements(state);
 
   return {
-    ok: true, order, consumed, coins: coins + levelCoins, baseCoins: coins, xp, levels,
+    ok: true, order, consumed, coins: coins + levelCoins, baseCoins: coins, xp, levels, achievements,
   };
 }
 
@@ -400,7 +445,11 @@ export function doubleOrder(state, orderId, rng, now) {
 
   const fresh = makeOrder(state, rng, now);
   state.orders[idx] = fresh;
-  return { ok: true, coins: bonus.coins + levelCoins, xp: bonus.xp, levels, newOrder: fresh, oldOrder: order };
+  const achievements = checkAchievements(state);
+  return {
+    ok: true, coins: bonus.coins + levelCoins, xp: bonus.xp, levels, achievements,
+    newOrder: fresh, oldOrder: order,
+  };
 }
 
 /** Заменяет заказ (кнопка «Другой заказ» или истечение окна удвоения). */
@@ -449,6 +498,7 @@ export function createInitialState(now, rng) {
     tutorial: 0,
     stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0, coinsEarned: 0 },
     milestones: [],
+    achievements: [],
     settings: { sound: true },
     updatedAt: now,
   };
@@ -478,6 +528,7 @@ export function sanitizeState(raw, now, rng) {
     tutorial: clampInt(raw.tutorial, 0, 3, 0),
     stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0, coinsEarned: 0 },
     milestones: [],
+    achievements: [],
     settings: { sound: true },
     updatedAt: isFiniteNum(raw.updatedAt) ? raw.updatedAt : now,
   };
@@ -545,6 +596,22 @@ export function sanitizeState(raw, now, rng) {
     s.milestones.sort((a, b) => a - b);
   } else {
     for (let tier = 2; tier <= s.maxTier && tier <= MAX_TIER; tier++) s.milestones.push(tier);
+  }
+
+  // Достижения: оставляем только известные id. Старым сейвам без поля
+  // засчитываем уже выполненные достижения без ретро-награды.
+  if (Array.isArray(raw.achievements)) {
+    const seenAch = new Set();
+    for (const id of raw.achievements) {
+      if (typeof id === 'string' && ACHIEVEMENT_BY_ID[id] && !seenAch.has(id)) {
+        seenAch.add(id);
+        s.achievements.push(id);
+      }
+    }
+  } else {
+    for (const a of ACHIEVEMENTS) {
+      if (achievementValueRaw(s, a) >= a.target) s.achievements.push(a.id);
+    }
   }
 
   // Заказы

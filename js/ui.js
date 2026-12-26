@@ -6,7 +6,7 @@
 import {
   BOARD_COLS, BOARD_ROWS, BOARD_SIZE, GEN_CELL, MAX_TIER, ITEM_BY_TIER, MAX_GENERATOR_LEVEL,
   ENERGY_PACK_COST, BRAIN_MAX_LEVEL, ORDER_DOUBLE_WINDOW_MS, ORDER_SLOTS, generatorConfig,
-  brainCoinMult, brainLevelRewardCoins, MILESTONE_TIERS, milestoneReward,
+  brainCoinMult, brainLevelRewardCoins, MILESTONE_TIERS, milestoneReward, ACHIEVEMENTS,
 } from './config.js';
 import { t, itemName, itemDesc, formatNumber, formatTime, formatPlayTime, getLang } from './i18n.js';
 import { uiIcon, itemGlyph, generatorGlyph, brainGlyph } from './icons.js';
@@ -14,6 +14,7 @@ import { fx } from './fx.js';
 import { audio } from './audio.js';
 import {
   getMaxEnergy, energyNextInMs, getCoinMult, getBrainNeed, getNextGeneratorLevel, countTier,
+  achievementProgress,
 } from './logic.js';
 
 const DROP_CLASSES = ['drop-ok', 'drop-merge', 'drop-swap'];
@@ -124,6 +125,11 @@ export class UI {
           <span class="evo-link-label">${t('stats.open')}</span>
           <span class="evo-link-count" id="statsCount">0/${MILESTONE_TIERS.length}</span>
         </button>
+        <button class="evo-link" id="btnAchievements" type="button">
+          <span class="evo-link-ico">${uiIcon('award')}</span>
+          <span class="evo-link-label">${t('ach.open')}</span>
+          <span class="evo-link-count" id="achCount">0/${ACHIEVEMENTS.length}</span>
+        </button>
       </section>
 
       <section class="card shop-card">
@@ -165,6 +171,8 @@ export class UI {
     this.el.evoCount = $('evoCount');
     this.el.btnStats = $('btnStats');
     this.el.statsCount = $('statsCount');
+    this.el.btnAchievements = $('btnAchievements');
+    this.el.achCount = $('achCount');
     this.el.energyBadge = $('energyBadge');
     this.el.energyDesc = $('energyDesc');
     this.el.btnBuyEnergy = $('btnBuyEnergy');
@@ -174,6 +182,7 @@ export class UI {
     this.el.btnUpgradeGen.addEventListener('click', () => this.handlers.onUpgradeGenerator?.());
     this.el.btnEvoTree.addEventListener('click', () => this.handlers.onOpenCollection?.());
     this.el.btnStats.addEventListener('click', () => this.handlers.onOpenStats?.());
+    this.el.btnAchievements.addEventListener('click', () => this.handlers.onOpenAchievements?.());
     this.el.btnBuyEnergy.addEventListener('click', () => this.handlers.onBuyEnergy?.(false));
     this.el.btnAdEnergy.addEventListener('click', () => this.handlers.onAdEnergy?.());
     this.el.panelOrders.innerHTML = `
@@ -582,6 +591,7 @@ export class UI {
     if (this.el.evoCount) this.el.evoCount.textContent = `${found}/${MAX_TIER}`;
     if (this.el.btnEvoTree) this.el.btnEvoTree.classList.toggle('is-full', found >= MAX_TIER);
     if (this.el.statsCount) this.el.statsCount.textContent = `${(s.milestones || []).length}/${MILESTONE_TIERS.length}`;
+    if (this.el.achCount) this.el.achCount.textContent = `${(s.achievements || []).length}/${ACHIEVEMENTS.length}`;
   }
 
   _chanceChips(weights, isNext = false) {
@@ -1218,6 +1228,40 @@ export class UI {
     this.openModal({ kind: 'stats', html, className: 'stats-modal' });
   }
 
+  /** Панель достижений с прогрессом и наградами. */
+  showAchievements() {
+    const s = this.state;
+    const unlocked = new Set(s.achievements || []);
+    const doneCount = ACHIEVEMENTS.reduce((n, a) => n + (unlocked.has(a.id) ? 1 : 0), 0);
+    const rows = ACHIEVEMENTS.map((a) => {
+      const done = unlocked.has(a.id);
+      const cur = achievementProgress(s, a);
+      const pct = Math.min(100, (cur / a.target) * 100);
+      const fmt = (v) => (a.metric === 'playSec' ? formatPlayTime(v) : formatNumber(Math.floor(v)));
+      const progress = done
+        ? `<span class="ach-done-tag">${uiIcon('check')}${t('ach.done')}</span>`
+        : `${fmt(cur)} / ${fmt(a.target)}`;
+      return `<div class="ach-item${done ? ' is-done' : ' is-locked'}">
+        ${achIcon(a)}
+        <div class="ach-main">
+          <div class="ach-name">${t(`ach.${a.id}.title`)}</div>
+          <div class="ach-desc">${t(`ach.${a.id}.desc`)}</div>
+          <div class="ach-prog"><i style="width:${pct.toFixed(1)}%"></i></div>
+        </div>
+        <div class="ach-meta">
+          <span class="ach-reward">${uiIcon('coin')}${formatNumber(a.reward)}</span>
+          <span class="ach-progtext">${progress}</span>
+        </div>
+      </div>`;
+    }).join('');
+    const html = `
+      <h2 class="modal-title">${t('ach.title')}</h2>
+      <p class="stats-sub">${t('ach.subtitle', { n: doneCount, total: ACHIEVEMENTS.length })}</p>
+      <div class="evo-progress"><i style="width:${((doneCount / ACHIEVEMENTS.length) * 100).toFixed(1)}%"></i></div>
+      <div class="ach-list">${rows}</div>`;
+    this.openModal({ kind: 'achievements', html, className: 'ach-modal' });
+  }
+
   openLeaderboard() {
     this._lbOpen = true;
     this.openModal({
@@ -1263,6 +1307,19 @@ export class UI {
       ${rows}
     </div>${note}`;
   }
+}
+
+/** Иконка достижения: предмет из цветной плитки или UI-иконка на латунной. */
+function achIcon(ach) {
+  const [kind, value] = String(ach.icon || '').split(':');
+  if (kind === 'tier') {
+    const tier = Number(value);
+    const def = ITEM_BY_TIER[tier];
+    if (def) {
+      return `<span class="ach-ico ach-ico-item" style="--c1:${def.color};--c2:${def.color2}">${itemGlyph(tier)}</span>`;
+    }
+  }
+  return `<span class="ach-ico ach-ico-ui">${uiIcon(value || 'award')}</span>`;
 }
 
 function escapeHtml(str) {

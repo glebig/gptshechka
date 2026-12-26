@@ -6,7 +6,7 @@ import {
 } from '../js/logic.js';
 import {
   BOARD_SIZE, MAX_TIER, MILESTONE_TIERS, MILESTONE_REWARDS, milestoneReward,
-  brainXpNeed, brainCoinMult, orderReward, generatorConfig,
+  brainXpNeed, brainCoinMult, orderReward, generatorConfig, ACHIEVEMENT_BY_ID,
 } from '../js/config.js';
 
 const NOW = 1_700_000_000_000;
@@ -33,19 +33,22 @@ test('первое открытие тира даёт веху один раз (
   assert.deepEqual(r.milestones, [{ tier: 2, coins: MILESTONE_REWARDS[2] }]);
   assert.deepEqual(s.milestones, [2]);
   const mergeCoins = Math.round(2 * brainCoinMult(1));
+  const achCoins = ACHIEVEMENT_BY_ID.first_merge.reward;
   assert.equal(r.mergeCoins, mergeCoins);
-  assert.equal(s.coins, mergeCoins + MILESTONE_REWARDS[2]);
-  assert.equal(s.stats.coinsEarned, mergeCoins + MILESTONE_REWARDS[2]);
+  assert.deepEqual(r.achievements, [{ id: 'first_merge', reward: achCoins }]);
+  assert.equal(s.coins, mergeCoins + MILESTONE_REWARDS[2] + achCoins);
+  assert.equal(s.stats.coinsEarned, mergeCoins + MILESTONE_REWARDS[2] + achCoins);
 
-  // Второе слияние в тот же тир — без повторной вехи
+  // Второе слияние в тот же тир — без повторной вехи и без повторного достижения
   s.board[2] = { uid: s.nextUid++, tier: 1 };
   s.board[3] = { uid: s.nextUid++, tier: 1 };
   const r2 = tryMove(s, 2, 3, NOW);
   assert.equal(r2.ok, true);
   assert.deepEqual(r2.milestones, []);
+  assert.deepEqual(r2.achievements, []);
   assert.deepEqual(s.milestones, [2]);
-  assert.equal(s.coins, mergeCoins * 2 + MILESTONE_REWARDS[2]);
-  assert.equal(s.stats.coinsEarned, mergeCoins * 2 + MILESTONE_REWARDS[2]);
+  assert.equal(s.coins, mergeCoins * 2 + MILESTONE_REWARDS[2] + achCoins);
+  assert.equal(s.stats.coinsEarned, mergeCoins * 2 + MILESTONE_REWARDS[2] + achCoins);
 });
 
 test('веха за тир 12 выдаётся при создании Сингулярности', () => {
@@ -62,7 +65,12 @@ test('веха за тир 12 выдаётся при создании Синг�
   assert.ok(s.milestones.includes(12));
   assert.equal(s.milestones.length, 11);
   assert.equal(s.stats.singularity, 1);
-  assert.equal(s.coins, before + r.mergeCoins + MILESTONE_REWARDS[12]);
+  const achIds = r.achievements.map((a) => a.id);
+  for (const id of ['first_merge', 'tier_5', 'tier_8', 'tier_10', 'coins_10k', 'milestones_11', 'singularity']) {
+    assert.ok(achIds.includes(id), id);
+  }
+  const achCoins = r.achievements.reduce((sum, a) => sum + a.reward, 0);
+  assert.equal(s.coins, before + r.mergeCoins + MILESTONE_REWARDS[12] + achCoins);
 });
 
 test('веха за тир 2 при первом спавне с прокачанного генератора', () => {

@@ -158,6 +158,31 @@ export function milestoneReward(tier) {
   return MILESTONE_REWARDS[tier] || 0;
 }
 
+// ─── Достижения ──────────────────────────────────────────────────────────────
+// metric — поле stats, поле состояния или 'milestones' (число открытых вех).
+// Награда выдаётся один раз в момент выполнения условия.
+export const ACHIEVEMENTS = [
+  { id: 'first_merge', metric: 'merges', target: 1, reward: 10, icon: 'tier:2' },
+  { id: 'spawns_100', metric: 'spawns', target: 100, reward: 100, icon: 'ui:bolt' },
+  { id: 'sells_50', metric: 'sells', target: 50, reward: 100, icon: 'ui:coin' },
+  { id: 'orders_10', metric: 'ordersDone', target: 10, reward: 200, icon: 'ui:list' },
+  { id: 'brain_5', metric: 'brainLevel', target: 5, reward: 150, icon: 'ui:core' },
+  { id: 'tier_5', metric: 'maxTier', target: 5, reward: 100, icon: 'tier:5' },
+  { id: 'ads_10', metric: 'adsWatched', target: 10, reward: 150, icon: 'ui:ad' },
+  { id: 'time_30m', metric: 'playSec', target: 1800, reward: 150, icon: 'ui:clock' },
+  { id: 'coins_10k', metric: 'coinsEarned', target: 10000, reward: 300, icon: 'ui:trophy' },
+  { id: 'gen_5', metric: 'generatorLevel', target: 5, reward: 500, icon: 'ui:chart' },
+  { id: 'merges_100', metric: 'merges', target: 100, reward: 150, icon: 'ui:evolution' },
+  { id: 'tier_8', metric: 'maxTier', target: 8, reward: 500, icon: 'tier:8' },
+  { id: 'brain_15', metric: 'brainLevel', target: 15, reward: 1000, icon: 'ui:core' },
+  { id: 'orders_100', metric: 'ordersDone', target: 100, reward: 1500, icon: 'ui:shop' },
+  { id: 'merges_1000', metric: 'merges', target: 1000, reward: 1500, icon: 'ui:sparkle' },
+  { id: 'tier_10', metric: 'maxTier', target: 10, reward: 1500, icon: 'tier:10' },
+  { id: 'milestones_11', metric: 'milestones', target: MILESTONE_TIERS.length, reward: 1000, icon: 'ui:award' },
+  { id: 'singularity', metric: 'maxTier', target: MAX_TIER, reward: 3000, icon: 'tier:12' },
+];
+export const ACHIEVEMENT_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
+
 // ─── Стартовые значения ──────────────────────────────────────────────────────
 export const START_COINS = 0;
 export const START_ENERGY = 30;

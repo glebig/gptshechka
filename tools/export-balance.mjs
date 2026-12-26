@@ -14,7 +14,7 @@ import {
   ORDER_SLOTS, ORDER_DOUBLE_WINDOW_MS, ORDER_REWARD_MULT, ORDER_REWARD_FLAT, ORDER_MAX_TIER,
   START_COINS, START_ENERGY, FULLSCREEN_AD_COOLDOWN_MS, FULLSCREEN_AD_MIN_SESSION_MS,
   LEADERBOARD_NAME, SAVE_FLUSH_DEBOUNCE_MS, generatorConfig, ITEM_BY_TIER,
-  MILESTONE_REWARDS, MILESTONE_TIERS,
+  MILESTONE_REWARDS, MILESTONE_TIERS, ACHIEVEMENTS,
 } from '../js/config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -101,6 +101,13 @@ const balance = {
   stats: {
     saveFields: ['stats.merges', 'stats.spawns', 'stats.sells', 'stats.ordersDone', 'stats.adsWatched', 'stats.singularity', 'stats.playSec', 'stats.coinsEarned'],
     milestoneSaveField: 'milestones (массив открытых вех 2..12)',
+    achievementSaveField: 'achievements (массив id открытых достижений)',
+  },
+  achievements: {
+    note: 'Разовые награды монетами за выполнение условий; у старых сохранений выполненные достижения засчитываются без ретро-выплаты.',
+    count: ACHIEVEMENTS.length,
+    totalCoins: ACHIEVEMENTS.reduce((sum, a) => sum + a.reward, 0),
+    list: ACHIEVEMENTS.map((a) => ({ id: a.id, metric: a.metric, target: a.target, reward: a.reward, icon: a.icon })),
   },
   generator: { levels: generatorTable, maxLevel: MAX_GENERATOR_LEVEL },
   orders: {

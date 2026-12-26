@@ -59,10 +59,14 @@ test('форматирование чисел и времени', () => {
   assert.equal(formatPlayTime(0), '0 с');
   assert.equal(formatPlayTime(45), '45 с');
   assert.equal(formatPlayTime(65), '1 мин 5 с');
+  assert.equal(formatPlayTime(60), '1 мин');
+  assert.equal(formatPlayTime(3600), '1 ч');
   assert.equal(formatPlayTime(3720), '1 ч 2 мин');
   setLang('en');
   assert.equal(formatPlayTime(45), '45s');
   assert.equal(formatPlayTime(65), '1m 5s');
+  assert.equal(formatPlayTime(60), '1m');
+  assert.equal(formatPlayTime(3600), '1h');
   assert.equal(formatPlayTime(3720), '1h 2m');
   setLang('ru');
 });

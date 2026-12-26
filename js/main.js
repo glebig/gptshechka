@@ -7,7 +7,7 @@ import {
 import {
   createRng, createInitialState, sanitizeState, applyEnergyRegen, energyNextInMs, getMaxEnergy,
   trySpawn, tryMove, sellItem, upgradeGenerator, buyEnergy, grantAdEnergy, claimOrder, doubleOrder,
-  replaceOrder, expireClaimedOrders, getLeaderboardScore,
+  replaceOrder, expireClaimedOrders, getLeaderboardScore, checkAchievements,
 } from './logic.js';
 import { setLang, t, formatNumber, itemName } from './i18n.js';
 import { sdk } from './sdk.js';
@@ -205,6 +205,18 @@ function notifyMilestones(milestones, cellIndex) {
   return true;
 }
 
+/** Показывает тост об открытых достижениях; возвращает true, если они были. */
+function notifyAchievements(unlocked) {
+  if (!unlocked || !unlocked.length) return false;
+  const total = unlocked.reduce((sum, a) => sum + a.reward, 0);
+  if (unlocked.length === 1) {
+    ui.toast(t('toast.achievement', { name: t(`ach.${unlocked[0].id}.title`), coins: formatNumber(total) }), 'success', 3200);
+  } else {
+    ui.toast(t('toast.achievements', { n: unlocked.length, coins: formatNumber(total) }), 'success', 3200);
+  }
+  return true;
+}
+
 function onSpawn() {
   if (isPaused() || ui.isModalOpen || sdk.adBusy) return;
   const now = Date.now();
@@ -237,6 +249,7 @@ function onSpawn() {
   if (state.maxTier > prevMax && state.maxTier < MAX_TIER && !hasMs) {
     ui.toast(t('toast.newTech', { name: itemName(state.maxTier) }), 'success', 2600);
   }
+  notifyAchievements(res.achievements);
   commit();
 }
 
@@ -270,6 +283,7 @@ function onMove(from, to) {
       ui.toast(t('toast.newTech', { name: itemName(res.newTier) }), 'success', 2600);
     }
     notifyMilestones(res.milestones, res.to);
+    notifyAchievements(res.achievements);
     if (res.newTier === MAX_TIER) {
       ui.showSingularity({ count: state.stats.singularity });
     }
@@ -305,6 +319,7 @@ function onSell() {
   ui.bumpCoins();
   audio.play('sell');
   haptic(8);
+  notifyAchievements(res.achievements);
   commit();
 }
 
@@ -325,6 +340,7 @@ function onUpgradeGenerator() {
   fx.ring(c.x, c.y, '#ffb347', 36);
   fx.burst(c.x, c.y, { colors: ['#ffb347', '#d4af37', '#fff3d6'], count: 14, speed: 150, size: 4.5 });
   ui.toast(t('toast.generatorUp', { level: res.level }), 'success');
+  notifyAchievements(res.achievements);
   commit();
 }
 
@@ -361,6 +377,7 @@ async function onAdEnergy() {
   if (res.status === 'rewarded') {
     const gained = grantAdEnergy(state, Date.now());
     state.stats.adsWatched++;
+    const unlocked = checkAchievements(state);
     audio.play('adReward');
     ui.renderAll();
     if (gained > 0) {
@@ -371,6 +388,7 @@ async function onAdEnergy() {
     } else {
       ui.toast(t('toast.energyFull'), 'info');
     }
+    notifyAchievements(unlocked);
     commit();
   } else if (res.status === 'closed') {
     ui.toast(t('toast.adNoReward'), 'warn');
@@ -395,6 +413,7 @@ function onClaimOrder(orderId) {
   audio.play('order');
   haptic(12);
   ui.toast(t('toast.orderDone', { coins: formatNumber(res.coins), xp: res.xp }), 'success');
+  notifyAchievements(res.achievements);
   commit();
   if (res.levels.length) queueLevelUps(res.levels);
 }
@@ -421,6 +440,7 @@ async function onDoubleOrder(orderId) {
       return;
     }
     state.stats.adsWatched++;
+    const unlocked = (r.achievements || []).concat(checkAchievements(state));
     ui.clearSelection();
     ui.renderAll();
     ui.fxOrder(r.newOrder.id, r.coins, r.xp);
@@ -428,6 +448,7 @@ async function onDoubleOrder(orderId) {
     audio.play('adReward');
     haptic(14);
     ui.toast(t('toast.orderDoubled', { coins: formatNumber(r.coins) }), 'success');
+    notifyAchievements(unlocked);
     commit();
     if (r.levels.length) queueLevelUps(r.levels);
   } else if (res.status === 'closed') {
@@ -490,6 +511,12 @@ function onOpenStats() {
   ui.showStats();
 }
 
+function onOpenAchievements() {
+  if (isPaused() || ui.isModalOpen) return;
+  audio.play('click');
+  ui.showAchievements();
+}
+
 function resetProgress() {
   const sound = state.settings.sound !== false;
   pendingLevelUps.length = 0;
@@ -530,6 +557,7 @@ const handlers = {
   onOpenHelp,
   onOpenCollection,
   onOpenStats,
+  onOpenAchievements,
   onOpenLeaderboard,
   onEnergyPill,
   onCoinPill: () => {},
@@ -557,6 +585,14 @@ function gameTick() {
       ui.renderHud();
       ui.renderShop();
       ui.renderBoard();
+    }
+    const unlocked = checkAchievements(state);
+    if (unlocked.length) {
+      ui.renderHud();
+      ui.renderBrain();
+      ui.renderShop();
+      notifyAchievements(unlocked);
+      commit();
     }
   }
   ui.tick(now);
