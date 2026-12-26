@@ -183,6 +183,11 @@ export const ACHIEVEMENTS = [
 ];
 export const ACHIEVEMENT_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 
+// ─── Ежедневная награда ──────────────────────────────────────────────────────
+// Награды циклом по 7 дней; при пропуске дня серия сбрасывается на день 1.
+export const DAILY_REWARDS = [50, 100, 150, 250, 400, 600, 1000];
+export const DAILY_CYCLE_DAYS = DAILY_REWARDS.length;
+
 // ─── Стартовые значения ──────────────────────────────────────────────────────
 export const START_COINS = 0;
 export const START_ENERGY = 30;

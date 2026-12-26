@@ -532,6 +532,42 @@
       }
     ]
   },
+  "daily": {
+    "note": "Награда раз в местные сутки; серия растёт при ежедневном получении и сбрасывается при пропуске дня. После 7-го дня цикл начинается заново.",
+    "cycleDays": 7,
+    "rewards": [
+      {
+        "day": 1,
+        "coins": 50
+      },
+      {
+        "day": 2,
+        "coins": 100
+      },
+      {
+        "day": 3,
+        "coins": 150
+      },
+      {
+        "day": 4,
+        "coins": 250
+      },
+      {
+        "day": 5,
+        "coins": 400
+      },
+      {
+        "day": 6,
+        "coins": 600
+      },
+      {
+        "day": 7,
+        "coins": 1000
+      }
+    ],
+    "totalCycleCoins": 2550,
+    "saveField": "daily: { lastClaim: YYYY-MM-DD | null, streak }"
+  },
   "generator": {
     "levels": [
       {

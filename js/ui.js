@@ -7,6 +7,7 @@ import {
   BOARD_COLS, BOARD_ROWS, BOARD_SIZE, GEN_CELL, MAX_TIER, ITEM_BY_TIER, MAX_GENERATOR_LEVEL,
   ENERGY_PACK_COST, BRAIN_MAX_LEVEL, ORDER_DOUBLE_WINDOW_MS, ORDER_SLOTS, generatorConfig,
   brainCoinMult, brainLevelRewardCoins, MILESTONE_TIERS, milestoneReward, ACHIEVEMENTS,
+  DAILY_REWARDS, DAILY_CYCLE_DAYS,
 } from './config.js';
 import { t, itemName, itemDesc, formatNumber, formatTime, formatPlayTime, getLang } from './i18n.js';
 import { uiIcon, itemGlyph, generatorGlyph, brainGlyph } from './icons.js';
@@ -14,7 +15,7 @@ import { fx } from './fx.js';
 import { audio } from './audio.js';
 import {
   getMaxEnergy, energyNextInMs, getCoinMult, getBrainNeed, getNextGeneratorLevel, countTier,
-  achievementProgress,
+  achievementProgress, getDailyStatus,
 } from './logic.js';
 
 const DROP_CLASSES = ['drop-ok', 'drop-merge', 'drop-swap'];
@@ -115,6 +116,11 @@ export class UI {
         </div>
         <div class="brain-bonus"><span style="width:14px;height:14px;display:inline-flex;color:var(--gold)" id="brainBonusIco"></span><span id="brainBonusText"></span></div>
         <div class="brain-next" id="brainNextText"></div>
+        <button class="evo-link evo-link-daily" id="btnDaily" type="button">
+          <span class="evo-link-ico">${uiIcon('gift')}</span>
+          <span class="evo-link-label">${t('daily.open')}</span>
+          <span class="evo-link-count" id="dailyCount">+${formatNumber(DAILY_REWARDS[0])}</span>
+        </button>
         <button class="evo-link" id="btnEvoTree" type="button">
           <span class="evo-link-ico">${uiIcon('evolution')}</span>
           <span class="evo-link-label">${t('collection.open')}</span>
@@ -167,6 +173,8 @@ export class UI {
     this.el.genNextChances = $('genNextChances');
     this.el.genDesc = $('genDesc');
     this.el.btnUpgradeGen = $('btnUpgradeGen');
+    this.el.btnDaily = $('btnDaily');
+    this.el.dailyCount = $('dailyCount');
     this.el.btnEvoTree = $('btnEvoTree');
     this.el.evoCount = $('evoCount');
     this.el.btnStats = $('btnStats');
@@ -179,6 +187,7 @@ export class UI {
     this.el.btnAdEnergy = $('btnAdEnergy');
     this.el.brainBonusIco.innerHTML = uiIcon('star');
 
+    this.el.btnDaily.addEventListener('click', () => this.handlers.onOpenDaily?.());
     this.el.btnUpgradeGen.addEventListener('click', () => this.handlers.onUpgradeGenerator?.());
     this.el.btnEvoTree.addEventListener('click', () => this.handlers.onOpenCollection?.());
     this.el.btnStats.addEventListener('click', () => this.handlers.onOpenStats?.());
@@ -587,6 +596,9 @@ export class UI {
     this.el.brainNextText.textContent = maxed
       ? ''
       : t('brain.nextReward', { level: s.brainLevel + 1, coins: formatNumber(brainLevelRewardCoins(s.brainLevel + 1)) });
+    const daily = getDailyStatus(s, Date.now());
+    if (this.el.dailyCount) this.el.dailyCount.textContent = daily.canClaim ? `+${formatNumber(daily.reward)}` : `${daily.day}/${DAILY_CYCLE_DAYS}`;
+    if (this.el.btnDaily) this.el.btnDaily.classList.toggle('is-ready', daily.canClaim);
     const found = Math.max(1, Math.min(MAX_TIER, s.maxTier || 1));
     if (this.el.evoCount) this.el.evoCount.textContent = `${found}/${MAX_TIER}`;
     if (this.el.btnEvoTree) this.el.btnEvoTree.classList.toggle('is-full', found >= MAX_TIER);
@@ -645,7 +657,7 @@ export class UI {
     adBtn.innerHTML = `${uiIcon('ad')}<span>${t('shop.energy.ad')}</span>`;
 
     // Точки-индикаторы на мобильном доке
-    this.el.tabShopDot.hidden = !(next && s.coins >= next.upgradeCost);
+    this.el.tabShopDot.hidden = !((next && s.coins >= next.upgradeCost) || getDailyStatus(s, Date.now()).canClaim);
   }
 
   // ─── Заказы ──────────────────────────────────────────────────────────────
@@ -846,6 +858,24 @@ export class UI {
       if (label) {
         const ms = energyNextInMs(s, now);
         label.textContent = t('modal.noEnergy.next', { time: formatTime(ms) });
+      }
+    }
+    // Ежедневная награда: индикатор в панели, таймер и смена суток в открытой модалке
+    const daily = getDailyStatus(s, now);
+    if (daily.canClaim !== this._dailyCanClaim) {
+      this._dailyCanClaim = daily.canClaim;
+      this.renderBrain();
+      this.renderShop();
+    }
+    if (this.modal && this.modal.kind === 'daily') {
+      const grid = this.el.modalRoot.querySelector('.daily-grid');
+      if (grid && (grid.dataset.claimable === '1') !== daily.canClaim) {
+        this.showDaily();
+      } else {
+        const note = this.el.modalRoot.querySelector('[data-daily-note]');
+        if (note && !daily.canClaim) {
+          note.textContent = t('daily.nextIn', { time: formatPlayTime(daily.nextInMs / 1000) });
+        }
       }
     }
   }
@@ -1260,6 +1290,40 @@ export class UI {
       <div class="evo-progress"><i style="width:${((doneCount / ACHIEVEMENTS.length) * 100).toFixed(1)}%"></i></div>
       <div class="ach-list">${rows}</div>`;
     this.openModal({ kind: 'achievements', html, className: 'ach-modal' });
+  }
+
+  /** Ежедневная награда: 7 клеток цикла, серия и кнопка получения. */
+  showDaily() {
+    const s = this.state;
+    const status = getDailyStatus(s, Date.now());
+    const cells = DAILY_REWARDS.map((reward, i) => {
+      const d = i + 1;
+      const done = d <= status.daysDone;
+      const today = d === status.day && !done;
+      const cls = 'daily-cell' + (done ? ' is-done' : today ? ' is-today' : ' is-locked');
+      const dayLabel = t('daily.day', { n: d });
+      return `<div class="${cls}" title="${escapeHtml(dayLabel)}" aria-label="${escapeHtml(dayLabel)}">
+        <span class="daily-day">${t('daily.dayShort', { n: d })}</span>
+        <span class="daily-ico">${uiIcon(done ? 'check' : 'coin')}</span>
+        <span class="daily-reward">${formatNumber(reward)}</span>
+      </div>`;
+    }).join('');
+    const html = `
+      <div class="daily-head">
+        <div class="daily-gift">${uiIcon('gift')}</div>
+        <h2 class="modal-title">${t('daily.title')}</h2>
+        <p class="stats-sub">${status.canClaim ? t('daily.subtitleReady') : t('daily.subtitleDone')}</p>
+        ${status.streak > 0 ? `<div class="daily-streak">${uiIcon('flame')}<span>${t('daily.streak', { n: status.streak })}</span></div>` : ''}
+      </div>
+      <div class="daily-grid" data-claimable="${status.canClaim ? '1' : '0'}">${cells}</div>
+      <p class="modal-note" data-daily-note>${status.canClaim ? t('daily.hint') : t('daily.nextIn', { time: formatPlayTime(status.nextInMs / 1000) })}</p>`;
+    const actions = status.canClaim
+      ? [{
+        label: t('daily.claim', { coins: formatNumber(status.reward) }), variant: 'btn-gold', icon: 'gift',
+        onClick: () => { this.handlers.onClaimDaily?.(); return false; },
+      }]
+      : [{ label: t('daily.ok'), variant: 'btn-primary', icon: 'check', onClick: () => {} }];
+    this.openModal({ kind: 'daily', html, className: 'daily-modal', actions });
   }
 
   openLeaderboard() {

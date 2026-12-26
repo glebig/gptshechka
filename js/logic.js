@@ -8,6 +8,7 @@ import {
   BRAIN_MAX_LEVEL, ITEM_BY_TIER, ITEMS, MAX_TIER, GENERATOR_LEVELS, MAX_GENERATOR_LEVEL, generatorConfig,
   brainXpNeed, brainCoinMult, brainLevelRewardCoins, ORDER_SLOTS, ORDER_DOUBLE_WINDOW_MS, ORDER_MAX_TIER,
   orderReward, START_COINS, START_ENERGY, milestoneReward, ACHIEVEMENTS, ACHIEVEMENT_BY_ID,
+  DAILY_REWARDS, DAILY_CYCLE_DAYS,
 } from './config.js';
 
 /** @typedef {{ uid: number, tier: number }} CellItem */
@@ -103,6 +104,80 @@ export function checkAchievements(state) {
     }
   }
   return unlocked;
+}
+
+// ─── Ежедневная награда и серия ──────────────────────────────────────────────
+
+const DAY_MS = 86_400_000;
+
+/** Локальная дата в формате YYYY-MM-DD (граница дня — местная полночь). */
+export function dayKey(ts) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Номер календарного дня для ключа YYYY-MM-DD; null — если ключ некорректен. */
+function dayIndex(key) {
+  if (typeof key !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+  const [y, m, d] = key.split('-').map(Number);
+  const ms = Date.UTC(y, m - 1, d);
+  const dt = new Date(ms);
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return Math.floor(ms / DAY_MS);
+}
+
+/** Сколько миллисекунд осталось до следующей локальной полуночи. */
+export function msUntilNextDay(now) {
+  const d = new Date(now);
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  return Math.max(0, next.getTime() - now);
+}
+
+/**
+ * Статус ежедневной награды: можно ли забрать сегодня, какой день цикла 1..7,
+ * сколько дней цикла уже закрыто и сколько осталось до следующей награды.
+ */
+export function getDailyStatus(state, now) {
+  const daily = state.daily && typeof state.daily === 'object' ? state.daily : { lastClaim: null, streak: 0 };
+  const todayIdx = dayIndex(dayKey(now));
+  const lastIdx = dayIndex(daily.lastClaim);
+  const rawStreak = isFiniteNum(daily.streak) ? Math.max(0, Math.floor(daily.streak)) : 0;
+  const base = { nextInMs: msUntilNextDay(now), today: dayKey(now) };
+
+  if (lastIdx === null || rawStreak < 1) {
+    return { ...base, canClaim: true, claimedToday: false, day: 1, daysDone: 0, streak: 0, reward: DAILY_REWARDS[0] };
+  }
+  const diff = todayIdx - lastIdx;
+  if (diff <= 0) {
+    // Уже получено сегодня (или часы переведены назад) — не даём фармить.
+    const day = ((rawStreak - 1) % DAILY_CYCLE_DAYS) + 1;
+    return {
+      ...base, canClaim: false, claimedToday: diff === 0, day, daysDone: day, streak: rawStreak,
+      reward: DAILY_REWARDS[day - 1],
+    };
+  }
+  if (diff === 1) {
+    const day = (rawStreak % DAILY_CYCLE_DAYS) + 1;
+    return {
+      ...base, canClaim: true, claimedToday: false, day, daysDone: day - 1, streak: rawStreak,
+      reward: DAILY_REWARDS[day - 1],
+    };
+  }
+  // Пропущен хотя бы один день — серия начинается заново.
+  return { ...base, canClaim: true, claimedToday: false, day: 1, daysDone: 0, streak: 0, reward: DAILY_REWARDS[0] };
+}
+
+/** Забирает ежедневную награду. Повторный вызов в тот же день возвращает { ok: false }. */
+export function claimDailyReward(state, now) {
+  const status = getDailyStatus(state, now);
+  if (!status.canClaim) return { ok: false, reason: status.claimedToday ? 'already' : 'clock', status };
+  const streak = status.streak + 1;
+  const day = ((streak - 1) % DAILY_CYCLE_DAYS) + 1;
+  const reward = DAILY_REWARDS[day - 1];
+  state.daily = { lastClaim: dayKey(now), streak };
+  earnCoins(state, reward);
+  const achievements = checkAchievements(state);
+  return { ok: true, day, streak, reward, achievements, nextInMs: msUntilNextDay(now) };
 }
 
 export function getMaxEnergy(state) {
@@ -499,6 +574,7 @@ export function createInitialState(now, rng) {
     stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0, coinsEarned: 0 },
     milestones: [],
     achievements: [],
+    daily: { lastClaim: null, streak: 0 },
     settings: { sound: true },
     updatedAt: now,
   };
@@ -529,6 +605,7 @@ export function sanitizeState(raw, now, rng) {
     stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0, coinsEarned: 0 },
     milestones: [],
     achievements: [],
+    daily: { lastClaim: null, streak: 0 },
     settings: { sound: true },
     updatedAt: isFiniteNum(raw.updatedAt) ? raw.updatedAt : now,
   };
@@ -549,6 +626,13 @@ export function sanitizeState(raw, now, rng) {
   }
   if (raw.settings && typeof raw.settings === 'object') {
     s.settings.sound = raw.settings.sound !== false;
+  }
+
+  // Ежедневная награда: валидная дата последнего получения и серия ≥ 1.
+  const rawDaily = raw.daily && typeof raw.daily === 'object' ? raw.daily : {};
+  if (dayIndex(rawDaily.lastClaim) !== null) {
+    const st = isFiniteNum(rawDaily.streak) ? Math.floor(rawDaily.streak) : 1;
+    s.daily = { lastClaim: rawDaily.lastClaim, streak: Math.min(100000, Math.max(1, st)) };
   }
 
   // Поле

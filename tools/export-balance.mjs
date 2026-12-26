@@ -14,7 +14,7 @@ import {
   ORDER_SLOTS, ORDER_DOUBLE_WINDOW_MS, ORDER_REWARD_MULT, ORDER_REWARD_FLAT, ORDER_MAX_TIER,
   START_COINS, START_ENERGY, FULLSCREEN_AD_COOLDOWN_MS, FULLSCREEN_AD_MIN_SESSION_MS,
   LEADERBOARD_NAME, SAVE_FLUSH_DEBOUNCE_MS, generatorConfig, ITEM_BY_TIER,
-  MILESTONE_REWARDS, MILESTONE_TIERS, ACHIEVEMENTS,
+  MILESTONE_REWARDS, MILESTONE_TIERS, ACHIEVEMENTS, DAILY_REWARDS, DAILY_CYCLE_DAYS,
 } from '../js/config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -108,6 +108,13 @@ const balance = {
     count: ACHIEVEMENTS.length,
     totalCoins: ACHIEVEMENTS.reduce((sum, a) => sum + a.reward, 0),
     list: ACHIEVEMENTS.map((a) => ({ id: a.id, metric: a.metric, target: a.target, reward: a.reward, icon: a.icon })),
+  },
+  daily: {
+    note: 'Награда раз в местные сутки; серия растёт при ежедневном получении и сбрасывается при пропуске дня. После 7-го дня цикл начинается заново.',
+    cycleDays: DAILY_CYCLE_DAYS,
+    rewards: DAILY_REWARDS.map((coins, i) => ({ day: i + 1, coins })),
+    totalCycleCoins: DAILY_REWARDS.reduce((sum, n) => sum + n, 0),
+    saveField: 'daily: { lastClaim: YYYY-MM-DD | null, streak }',
   },
   generator: { levels: generatorTable, maxLevel: MAX_GENERATOR_LEVEL },
   orders: {

@@ -7,7 +7,7 @@ import {
 import {
   createRng, createInitialState, sanitizeState, applyEnergyRegen, energyNextInMs, getMaxEnergy,
   trySpawn, tryMove, sellItem, upgradeGenerator, buyEnergy, grantAdEnergy, claimOrder, doubleOrder,
-  replaceOrder, expireClaimedOrders, getLeaderboardScore, checkAchievements,
+  replaceOrder, expireClaimedOrders, getLeaderboardScore, checkAchievements, claimDailyReward, getDailyStatus,
 } from './logic.js';
 import { setLang, t, formatNumber, itemName } from './i18n.js';
 import { sdk } from './sdk.js';
@@ -517,6 +517,28 @@ function onOpenAchievements() {
   ui.showAchievements();
 }
 
+function onOpenDaily() {
+  if (isPaused() || ui.isModalOpen) return;
+  audio.play('click');
+  ui.showDaily();
+}
+
+/** Нажатие «Забрать» в модалке ежедневной награды (модалка уже на паузе). */
+function onClaimDaily() {
+  if (!state) return;
+  const res = claimDailyReward(state, Date.now());
+  if (!res.ok) {
+    ui.showDaily();
+    return;
+  }
+  ui.renderAll();
+  ui.bumpCoins();
+  ui.toast(t('toast.dailyClaimed', { day: res.day, coins: formatNumber(res.reward) }), 'success', 3000);
+  notifyAchievements(res.achievements);
+  commit();
+  ui.showDaily();
+}
+
 function resetProgress() {
   const sound = state.settings.sound !== false;
   pendingLevelUps.length = 0;
@@ -558,6 +580,8 @@ const handlers = {
   onOpenCollection,
   onOpenStats,
   onOpenAchievements,
+  onOpenDaily,
+  onClaimDaily,
   onOpenLeaderboard,
   onEnergyPill,
   onCoinPill: () => {},
@@ -705,6 +729,7 @@ async function boot() {
 
     // 4. Игра готова к взаимодействию — сообщаем платформе.
     sdk.ready();
+    if (getDailyStatus(state, Date.now()).canClaim) ui.showDaily();
     applyPauseState();
     saveLocal();
     setInterval(gameTick, 250);
