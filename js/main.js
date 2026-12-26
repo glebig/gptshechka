@@ -8,6 +8,7 @@ import {
   createRng, createInitialState, sanitizeState, applyEnergyRegen, energyNextInMs, getMaxEnergy,
   trySpawn, tryMove, sellItem, upgradeGenerator, buyEnergy, grantAdEnergy, claimOrder, doubleOrder,
   replaceOrder, expireClaimedOrders, getLeaderboardScore, checkAchievements, claimDailyReward, getDailyStatus,
+  prestigeReset,
 } from './logic.js';
 import { setLang, t, formatNumber, itemName } from './i18n.js';
 import { sdk } from './sdk.js';
@@ -523,6 +524,33 @@ function onOpenDaily() {
   ui.showDaily();
 }
 
+function onOpenPrestige() {
+  if (isPaused() || ui.isModalOpen) return;
+  audio.play('click');
+  ui.showPrestige();
+}
+
+/** Подтверждённый перезапуск престижа (модалка уже закрыта). */
+function onPrestigeReset() {
+  if (!state) return;
+  const res = prestigeReset(state, Date.now(), rng);
+  if (!res.ok) {
+    ui.showPrestige();
+    return;
+  }
+  pendingLevelUps.length = 0;
+  clearTimeout(levelUpTimer);
+  ui.clearSelection();
+  ui.renderAll();
+  audio.play('levelup');
+  fx.confetti(80);
+  ui.toast(t('toast.prestigeDone', {
+    gain: res.gain, points: res.points, bonus: res.bonusPercent,
+  }), 'success', 3400);
+  commit();
+  sdk.submitScore(getLeaderboardScore(state));
+}
+
 /** Нажатие «Забрать» в модалке ежедневной награды (модалка уже на паузе). */
 function onClaimDaily() {
   if (!state) return;
@@ -561,7 +589,7 @@ async function onOpenLeaderboard() {
   ui.openLeaderboard();
   sdk.submitScore(getLeaderboardScore(state));
   const res = await sdk.getLeaderboard();
-  ui.renderLeaderboard(res, state.brainLevel);
+  ui.renderLeaderboard(res, getLeaderboardScore(state));
 }
 
 const handlers = {
@@ -582,6 +610,8 @@ const handlers = {
   onOpenAchievements,
   onOpenDaily,
   onClaimDaily,
+  onOpenPrestige,
+  onPrestigeReset,
   onOpenLeaderboard,
   onEnergyPill,
   onCoinPill: () => {},

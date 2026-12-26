@@ -394,7 +394,8 @@
       "stats.adsWatched",
       "stats.singularity",
       "stats.playSec",
-      "stats.coinsEarned"
+      "stats.coinsEarned",
+      "stats.bestBrainLevel"
     ],
     "milestoneSaveField": "milestones (массив открытых вех 2..12)",
     "achievementSaveField": "achievements (массив id открытых достижений)"
@@ -568,6 +569,53 @@
     "totalCycleCoins": 2550,
     "saveField": "daily: { lastClaim: YYYY-MM-DD | null, streak }"
   },
+  "prestige": {
+    "note": "Перезапуск забега с 8 уровня ИИ-мозга за постоянные очки престижа; каждое очко даёт +10% к монетам, множитель перемножается с бонусом мозга.",
+    "minBrainLevel": 8,
+    "levelsPerPoint": 4,
+    "coinBonusPerPointPct": 10,
+    "gainFormula": "brainLevel < 8 ? 0 : floor((brainLevel - 8) / 4) + 1",
+    "coinMultiplierFormula": "round4(brainCoinMult(level) * (1 + 0.1 * prestige.points))",
+    "gainExamples": [
+      {
+        "brainLevel": 8,
+        "points": 1
+      },
+      {
+        "brainLevel": 12,
+        "points": 2
+      },
+      {
+        "brainLevel": 16,
+        "points": 3
+      },
+      {
+        "brainLevel": 20,
+        "points": 4
+      }
+    ],
+    "resetsRun": [
+      "coins",
+      "generatorLevel",
+      "brainLevel",
+      "brainXp",
+      "runMaxTier",
+      "board",
+      "orders",
+      "energy"
+    ],
+    "keepsMeta": [
+      "prestige",
+      "maxTier",
+      "milestones",
+      "achievements",
+      "stats",
+      "daily",
+      "tutorial",
+      "settings"
+    ],
+    "saveField": "prestige: { points, runs }; stats.bestBrainLevel; runMaxTier"
+  },
   "generator": {
     "levels": [
       {
@@ -675,6 +723,7 @@
     "rewardFlat": 10,
     "maxTier": 10,
     "tierWeightsWithinTop3": "top: 0.5, top-1: 0.3, top-2: 0.2",
+    "topTierSource": "до первого престижа — max(maxTier, runMaxTier); после — runMaxTier",
     "table": [
       {
         "tier": 1,
@@ -852,6 +901,6 @@
     "saveKey": "neuro-evolution-save-v1",
     "cloudFlushDebounceMs": 800,
     "leaderboardName": "brainLevel",
-    "leaderboardScore": "state.brainLevel"
+    "leaderboardScore": "max(state.brainLevel, state.stats.bestBrainLevel)"
   }
 }

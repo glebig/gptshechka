@@ -9,6 +9,7 @@ import {
   brainXpNeed, brainCoinMult, brainLevelRewardCoins, ORDER_SLOTS, ORDER_DOUBLE_WINDOW_MS, ORDER_MAX_TIER,
   orderReward, START_COINS, START_ENERGY, milestoneReward, ACHIEVEMENTS, ACHIEVEMENT_BY_ID,
   DAILY_REWARDS, DAILY_CYCLE_DAYS,
+  PRESTIGE_MIN_BRAIN_LEVEL, PRESTIGE_LEVELS_PER_POINT, PRESTIGE_COIN_BONUS_PER_POINT,
 } from './config.js';
 
 /** @typedef {{ uid: number, tier: number }} CellItem */
@@ -199,7 +200,54 @@ export function getBrainNeed(state) {
 }
 
 export function getCoinMult(state) {
-  return brainCoinMult(state.brainLevel);
+  const mult = brainCoinMult(state.brainLevel) * getPrestigeBonus(state);
+  return Math.round(mult * 10000) / 10000;
+}
+
+// ─── Престиж ─────────────────────────────────────────────────────────────────
+
+/** Сколько очков престижа даст перезапуск при текущем уровне ИИ-мозга (0 — рано). */
+export function prestigeGain(state) {
+  const lvl = isFiniteNum(state && state.brainLevel) ? state.brainLevel : 1;
+  if (lvl < PRESTIGE_MIN_BRAIN_LEVEL) return 0;
+  return Math.floor((lvl - PRESTIGE_MIN_BRAIN_LEVEL) / PRESTIGE_LEVELS_PER_POINT) + 1;
+}
+
+/** Постоянный множитель монет от очков престижа (1 + 10% за очко). */
+export function getPrestigeBonus(state) {
+  const points = state && state.prestige && isFiniteNum(state.prestige.points) ? Math.max(0, state.prestige.points) : 0;
+  return 1 + points * PRESTIGE_COIN_BONUS_PER_POINT;
+}
+
+/**
+ * Перезапуск симуляции за очки престижа.
+ * Сбрасывает текущий забег (монеты, энергия, поле, заказы, мозг, Дата-центр),
+ * сохраняет мета-прогресс (престиж, древо эволюции, статистика, достижения, вехи, награда дня).
+ */
+export function prestigeReset(state, now, rng) {
+  const gain = prestigeGain(state);
+  if (gain <= 0) return { ok: false, reason: 'level' };
+  if (!state.prestige || typeof state.prestige !== 'object') state.prestige = { points: 0, runs: 0 };
+  state.prestige.points = Math.max(0, Math.floor(state.prestige.points || 0)) + gain;
+  state.prestige.runs = Math.max(0, Math.floor(state.prestige.runs || 0)) + 1;
+  if (state.stats) state.stats.bestBrainLevel = Math.max(1, state.stats.bestBrainLevel || 0, state.brainLevel || 1);
+
+  state.coins = START_COINS;
+  state.generatorLevel = 1;
+  state.brainLevel = 1;
+  state.brainXp = 0;
+  state.runMaxTier = 1;
+  state.board = new Array(BOARD_SIZE).fill(null);
+  state.energy = getMaxEnergy(state);
+  state.lastEnergyTs = now;
+  state.orders = createOrders(state, rng, now);
+  state.updatedAt = now;
+  return {
+    ok: true,
+    gain,
+    points: state.prestige.points,
+    bonusPercent: Math.round((getPrestigeBonus(state) - 1) * 100),
+  };
 }
 
 export function getFreeCells(state) {
@@ -288,6 +336,7 @@ export function addXp(state, xp, now) {
     if (state.brainXp < need) break;
     state.brainXp -= need;
     state.brainLevel++;
+    state.stats.bestBrainLevel = Math.max(state.stats.bestBrainLevel || 0, state.brainLevel);
     const coins = brainLevelRewardCoins(state.brainLevel);
     earnCoins(state, coins);
     addEnergy(state, getMaxEnergy(state), now);
@@ -333,6 +382,7 @@ export function trySpawn(state, rng, now) {
   const item = { uid: state.nextUid++, tier };
   state.board[cell] = item;
   if (tier > state.maxTier) state.maxTier = tier;
+  state.runMaxTier = Math.max(state.runMaxTier || 1, tier);
   const milestones = grantMilestones(state);
   state.stats.spawns++;
   if (state.tutorial === 0) state.tutorial = 1;
@@ -382,6 +432,7 @@ export function tryMove(state, from, to, now) {
 
   state.stats.merges++;
   if (newTier > state.maxTier) state.maxTier = newTier;
+  state.runMaxTier = Math.max(state.runMaxTier || 1, newTier);
   const milestones = grantMilestones(state);
   if (newTier === MAX_TIER) state.stats.singularity++;
   if (state.tutorial <= 1) state.tutorial = 2;
@@ -413,8 +464,15 @@ export function sellItem(state, cell) {
 
 // ─── Заказы ──────────────────────────────────────────────────────────────────
 
+/** Верхний тир заказов: текущий забег; до первого престижа — общий максимум. */
+function orderTopTier(state) {
+  const runTop = Math.max(1, Math.min(MAX_TIER, state.runMaxTier || 1));
+  if (state.prestige && state.prestige.runs > 0) return runTop;
+  return Math.max(runTop, Math.max(1, Math.min(MAX_TIER, state.maxTier || 1)));
+}
+
 export function pickOrderTemplate(state, rng) {
-  const top = Math.min(Math.max(state.maxTier, 1), ORDER_MAX_TIER);
+  const top = Math.min(orderTopTier(state), ORDER_MAX_TIER);
   const tiers = [];
   for (let t = Math.max(1, top - 2); t <= top; t++) tiers.push(t);
   const tierWeights = tiers.map((t) => {
@@ -566,15 +624,19 @@ export function createInitialState(now, rng) {
     brainLevel: 1,
     brainXp: 0,
     maxTier: 1,
+    runMaxTier: 1,
     board: new Array(BOARD_SIZE).fill(null),
     nextUid: 1,
     orders: [],
     nextOrderId: 1,
     tutorial: 0,
-    stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0, coinsEarned: 0 },
+    stats: {
+      merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0, coinsEarned: 0, bestBrainLevel: 1,
+    },
     milestones: [],
     achievements: [],
     daily: { lastClaim: null, streak: 0 },
+    prestige: { points: 0, runs: 0 },
     settings: { sound: true },
     updatedAt: now,
   };
@@ -588,6 +650,7 @@ const clampInt = (n, min, max, def) => (isFiniteNum(n) ? Math.min(max, Math.max(
 /** Приводит загруженное сохранение к валидному виду. Возвращает null, если данных нет. */
 export function sanitizeState(raw, now, rng) {
   if (!raw || typeof raw !== 'object') return null;
+  const rawMaxTier = clampInt(raw.maxTier, 1, MAX_TIER, 1);
   const s = {
     v: VERSION,
     coins: Math.max(0, Math.floor(isFiniteNum(raw.coins) ? raw.coins : START_COINS)),
@@ -596,16 +659,20 @@ export function sanitizeState(raw, now, rng) {
     generatorLevel: clampInt(raw.generatorLevel, 1, MAX_GENERATOR_LEVEL, 1),
     brainLevel: clampInt(raw.brainLevel, 1, BRAIN_MAX_LEVEL, 1),
     brainXp: Math.max(0, Math.floor(isFiniteNum(raw.brainXp) ? raw.brainXp : 0)),
-    maxTier: clampInt(raw.maxTier, 1, MAX_TIER, 1),
+    maxTier: rawMaxTier,
+    runMaxTier: clampInt(raw.runMaxTier, 1, MAX_TIER, rawMaxTier),
     board: new Array(BOARD_SIZE).fill(null),
     nextUid: 1,
     orders: [],
     nextOrderId: 1,
     tutorial: clampInt(raw.tutorial, 0, 3, 0),
-    stats: { merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0, coinsEarned: 0 },
+    stats: {
+      merges: 0, spawns: 0, sells: 0, ordersDone: 0, adsWatched: 0, singularity: 0, playSec: 0, coinsEarned: 0, bestBrainLevel: 1,
+    },
     milestones: [],
     achievements: [],
     daily: { lastClaim: null, streak: 0 },
+    prestige: { points: 0, runs: 0 },
     settings: { sound: true },
     updatedAt: isFiniteNum(raw.updatedAt) ? raw.updatedAt : now,
   };
@@ -624,9 +691,17 @@ export function sanitizeState(raw, now, rng) {
       s.stats[k] = Math.max(0, Math.floor(isFiniteNum(rawStats[k]) ? rawStats[k] : 0));
     }
   }
+  s.stats.bestBrainLevel = Math.min(BRAIN_MAX_LEVEL, Math.max(1, s.stats.bestBrainLevel || 0, s.brainLevel));
   if (raw.settings && typeof raw.settings === 'object') {
     s.settings.sound = raw.settings.sound !== false;
   }
+
+  // Престиж: очки и число перезапусков — целые неотрицательные числа.
+  const rawPrestige = raw.prestige && typeof raw.prestige === 'object' ? raw.prestige : {};
+  const rawPoints = isFiniteNum(rawPrestige.points) ? Math.max(0, Math.floor(rawPrestige.points)) : 0;
+  const rawRuns = isFiniteNum(rawPrestige.runs) ? Math.max(0, Math.floor(rawPrestige.runs)) : 0;
+  s.prestige = { points: Math.min(100000, rawPoints), runs: Math.min(100000, rawRuns) };
+  if (s.prestige.points > 0 && s.prestige.runs === 0) s.prestige.runs = 1;
 
   // Ежедневная награда: валидная дата последнего получения и серия ≥ 1.
   const rawDaily = raw.daily && typeof raw.daily === 'object' ? raw.daily : {};
@@ -659,6 +734,7 @@ export function sanitizeState(raw, now, rng) {
     }
     seen.add(it.uid);
     if (it.tier > s.maxTier) s.maxTier = it.tier;
+    if (it.tier > s.runMaxTier) s.runMaxTier = it.tier;
   }
   s.nextUid = Math.max(
     maxUid + 1,
@@ -739,7 +815,8 @@ export function sanitizeState(raw, now, rng) {
   return s;
 }
 
-/** Счёт для лидерборда — уровень ИИ-мозга. */
+/** Счёт для лидерборда — лучший уровень ИИ-мозга (не падает после престижа). */
 export function getLeaderboardScore(state) {
-  return state.brainLevel;
+  const best = state.stats && isFiniteNum(state.stats.bestBrainLevel) ? state.stats.bestBrainLevel : 0;
+  return Math.max(state.brainLevel || 1, best);
 }

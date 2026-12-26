@@ -15,6 +15,7 @@ import {
   START_COINS, START_ENERGY, FULLSCREEN_AD_COOLDOWN_MS, FULLSCREEN_AD_MIN_SESSION_MS,
   LEADERBOARD_NAME, SAVE_FLUSH_DEBOUNCE_MS, generatorConfig, ITEM_BY_TIER,
   MILESTONE_REWARDS, MILESTONE_TIERS, ACHIEVEMENTS, DAILY_REWARDS, DAILY_CYCLE_DAYS,
+  PRESTIGE_MIN_BRAIN_LEVEL, PRESTIGE_LEVELS_PER_POINT, PRESTIGE_COIN_BONUS_PER_POINT,
 } from '../js/config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -99,7 +100,7 @@ const balance = {
     })),
   },
   stats: {
-    saveFields: ['stats.merges', 'stats.spawns', 'stats.sells', 'stats.ordersDone', 'stats.adsWatched', 'stats.singularity', 'stats.playSec', 'stats.coinsEarned'],
+    saveFields: ['stats.merges', 'stats.spawns', 'stats.sells', 'stats.ordersDone', 'stats.adsWatched', 'stats.singularity', 'stats.playSec', 'stats.coinsEarned', 'stats.bestBrainLevel'],
     milestoneSaveField: 'milestones (массив открытых вех 2..12)',
     achievementSaveField: 'achievements (массив id открытых достижений)',
   },
@@ -116,6 +117,21 @@ const balance = {
     totalCycleCoins: DAILY_REWARDS.reduce((sum, n) => sum + n, 0),
     saveField: 'daily: { lastClaim: YYYY-MM-DD | null, streak }',
   },
+  prestige: {
+    note: 'Перезапуск забега с 8 уровня ИИ-мозга за постоянные очки престижа; каждое очко даёт +10% к монетам, множитель перемножается с бонусом мозга.',
+    minBrainLevel: PRESTIGE_MIN_BRAIN_LEVEL,
+    levelsPerPoint: PRESTIGE_LEVELS_PER_POINT,
+    coinBonusPerPointPct: Math.round(PRESTIGE_COIN_BONUS_PER_POINT * 100),
+    gainFormula: 'brainLevel < 8 ? 0 : floor((brainLevel - 8) / 4) + 1',
+    coinMultiplierFormula: 'round4(brainCoinMult(level) * (1 + 0.1 * prestige.points))',
+    gainExamples: [8, 12, 16, 20].map((level) => ({
+      brainLevel: level,
+      points: Math.floor((level - PRESTIGE_MIN_BRAIN_LEVEL) / PRESTIGE_LEVELS_PER_POINT) + 1,
+    })),
+    resetsRun: ['coins', 'generatorLevel', 'brainLevel', 'brainXp', 'runMaxTier', 'board', 'orders', 'energy'],
+    keepsMeta: ['prestige', 'maxTier', 'milestones', 'achievements', 'stats', 'daily', 'tutorial', 'settings'],
+    saveField: 'prestige: { points, runs }; stats.bestBrainLevel; runMaxTier',
+  },
   generator: { levels: generatorTable, maxLevel: MAX_GENERATOR_LEVEL },
   orders: {
     slots: ORDER_SLOTS,
@@ -124,6 +140,7 @@ const balance = {
     rewardFlat: ORDER_REWARD_FLAT,
     maxTier: ORDER_MAX_TIER,
     tierWeightsWithinTop3: 'top: 0.5, top-1: 0.3, top-2: 0.2',
+    topTierSource: 'до первого престижа — max(maxTier, runMaxTier); после — runMaxTier',
     table: ordersTable,
   },
   ads: {
@@ -139,7 +156,7 @@ const balance = {
     saveKey: SAVE_KEY,
     cloudFlushDebounceMs: SAVE_FLUSH_DEBOUNCE_MS,
     leaderboardName: LEADERBOARD_NAME,
-    leaderboardScore: 'state.brainLevel',
+    leaderboardScore: 'max(state.brainLevel, state.stats.bestBrainLevel)',
   },
 };
 

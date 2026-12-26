@@ -188,6 +188,12 @@ export const ACHIEVEMENT_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.i
 export const DAILY_REWARDS = [50, 100, 150, 250, 400, 600, 1000];
 export const DAILY_CYCLE_DAYS = DAILY_REWARDS.length;
 
+// ─── Престиж ────────────────────────────────────────────────────────────────
+// Перезапуск симуляции: очки престижа дают постоянный бонус к монетам.
+export const PRESTIGE_MIN_BRAIN_LEVEL = 8;
+export const PRESTIGE_LEVELS_PER_POINT = 4;
+export const PRESTIGE_COIN_BONUS_PER_POINT = 0.1;
+
 // ─── Стартовые значения ──────────────────────────────────────────────────────
 export const START_COINS = 0;
 export const START_ENERGY = 30;

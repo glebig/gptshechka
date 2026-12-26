@@ -7,7 +7,7 @@ import {
   BOARD_COLS, BOARD_ROWS, BOARD_SIZE, GEN_CELL, MAX_TIER, ITEM_BY_TIER, MAX_GENERATOR_LEVEL,
   ENERGY_PACK_COST, BRAIN_MAX_LEVEL, ORDER_DOUBLE_WINDOW_MS, ORDER_SLOTS, generatorConfig,
   brainCoinMult, brainLevelRewardCoins, MILESTONE_TIERS, milestoneReward, ACHIEVEMENTS,
-  DAILY_REWARDS, DAILY_CYCLE_DAYS,
+  DAILY_REWARDS, DAILY_CYCLE_DAYS, PRESTIGE_MIN_BRAIN_LEVEL, PRESTIGE_COIN_BONUS_PER_POINT,
 } from './config.js';
 import { t, itemName, itemDesc, formatNumber, formatTime, formatPlayTime, getLang } from './i18n.js';
 import { uiIcon, itemGlyph, generatorGlyph, brainGlyph } from './icons.js';
@@ -15,7 +15,7 @@ import { fx } from './fx.js';
 import { audio } from './audio.js';
 import {
   getMaxEnergy, energyNextInMs, getCoinMult, getBrainNeed, getNextGeneratorLevel, countTier,
-  achievementProgress, getDailyStatus,
+  achievementProgress, getDailyStatus, prestigeGain, getPrestigeBonus,
 } from './logic.js';
 
 const DROP_CLASSES = ['drop-ok', 'drop-merge', 'drop-swap'];
@@ -136,6 +136,11 @@ export class UI {
           <span class="evo-link-label">${t('ach.open')}</span>
           <span class="evo-link-count" id="achCount">0/${ACHIEVEMENTS.length}</span>
         </button>
+        <button class="evo-link evo-link-prestige" id="btnPrestige" type="button">
+          <span class="evo-link-ico">${uiIcon('prestige')}</span>
+          <span class="evo-link-label">${t('prestige.open')}</span>
+          <span class="evo-link-count" id="prestigeCount">+0%</span>
+        </button>
       </section>
 
       <section class="card shop-card">
@@ -181,6 +186,8 @@ export class UI {
     this.el.statsCount = $('statsCount');
     this.el.btnAchievements = $('btnAchievements');
     this.el.achCount = $('achCount');
+    this.el.btnPrestige = $('btnPrestige');
+    this.el.prestigeCount = $('prestigeCount');
     this.el.energyBadge = $('energyBadge');
     this.el.energyDesc = $('energyDesc');
     this.el.btnBuyEnergy = $('btnBuyEnergy');
@@ -192,6 +199,7 @@ export class UI {
     this.el.btnEvoTree.addEventListener('click', () => this.handlers.onOpenCollection?.());
     this.el.btnStats.addEventListener('click', () => this.handlers.onOpenStats?.());
     this.el.btnAchievements.addEventListener('click', () => this.handlers.onOpenAchievements?.());
+    this.el.btnPrestige.addEventListener('click', () => this.handlers.onOpenPrestige?.());
     this.el.btnBuyEnergy.addEventListener('click', () => this.handlers.onBuyEnergy?.(false));
     this.el.btnAdEnergy.addEventListener('click', () => this.handlers.onAdEnergy?.());
     this.el.panelOrders.innerHTML = `
@@ -591,11 +599,14 @@ export class UI {
     this.el.brainLvlBadge.classList.toggle('gold', maxed);
     this.el.brainXpFill.style.width = pct.toFixed(1) + '%';
     this.el.brainXpText.textContent = maxed ? t('brain.maxLevel') : t('brain.xp', { xp: formatNumber(s.brainXp), need: formatNumber(need) });
-    const bonus = Math.round((brainCoinMult(s.brainLevel) - 1) * 100);
+    const bonus = Math.round((getCoinMult(s) - 1) * 100);
     this.el.brainBonusText.textContent = t('brain.bonus', { bonus });
     this.el.brainNextText.textContent = maxed
       ? ''
       : t('brain.nextReward', { level: s.brainLevel + 1, coins: formatNumber(brainLevelRewardCoins(s.brainLevel + 1)) });
+    const prestigeBonus = Math.round((getPrestigeBonus(s) - 1) * 100);
+    if (this.el.prestigeCount) this.el.prestigeCount.textContent = `+${prestigeBonus}%`;
+    if (this.el.btnPrestige) this.el.btnPrestige.classList.toggle('is-ready', prestigeGain(s) > 0);
     const daily = getDailyStatus(s, Date.now());
     if (this.el.dailyCount) this.el.dailyCount.textContent = daily.canClaim ? `+${formatNumber(daily.reward)}` : `${daily.day}/${DAILY_CYCLE_DAYS}`;
     if (this.el.btnDaily) this.el.btnDaily.classList.toggle('is-ready', daily.canClaim);
@@ -1324,6 +1335,72 @@ export class UI {
       }]
       : [{ label: t('daily.ok'), variant: 'btn-primary', icon: 'check', onClick: () => {} }];
     this.openModal({ kind: 'daily', html, className: 'daily-modal', actions });
+  }
+
+  /** Престиж: текущие очки/бонус, награда за перезапуск и правила сброса. */
+  showPrestige() {
+    const s = this.state;
+    const points = Math.max(0, Math.floor(s.prestige?.points || 0));
+    const runs = Math.max(0, Math.floor(s.prestige?.runs || 0));
+    const bonus = Math.round((getPrestigeBonus(s) - 1) * 100);
+    const gain = prestigeGain(s);
+    const perPoint = Math.round(PRESTIGE_COIN_BONUS_PER_POINT * 100);
+    const gainText = gain > 0
+      ? t('prestige.gainReady', { gain, level: s.brainLevel })
+      : t('prestige.gainLocked', { min: PRESTIGE_MIN_BRAIN_LEVEL, level: s.brainLevel });
+    const html = `
+      <h2 class="modal-title">${t('prestige.title')}</h2>
+      <p class="stats-sub">${t('prestige.subtitle')}</p>
+      <div class="prestige-head">
+        <div class="prestige-orb">${uiIcon('prestige')}</div>
+        <div class="prestige-stats">
+          <div class="prestige-stat"><span>${t('prestige.points')}</span><b>${formatNumber(points)}</b></div>
+          <div class="prestige-stat"><span>${t('prestige.bonus')}</span><b>+${bonus}%</b></div>
+          <div class="prestige-stat"><span>${t('prestige.runs')}</span><b>${formatNumber(runs)}</b></div>
+        </div>
+      </div>
+      <div class="prestige-gain${gain > 0 ? ' is-ready' : ''}">${gainText}</div>
+      <ul class="prestige-rules">
+        <li>${t('prestige.ruleBonus', { percent: perPoint, bonus })}</li>
+        <li>${t('prestige.ruleReset')}</li>
+        <li>${t('prestige.ruleKeep')}</li>
+      </ul>`;
+    const actions = gain > 0
+      ? [
+        {
+          label: t('prestige.restart', { gain }), variant: 'btn-gold', icon: 'prestige',
+          onClick: () => { this.showPrestigeConfirm(); return false; },
+        },
+        { label: t('common.cancel'), variant: 'btn-ghost', onClick: () => {} },
+      ]
+      : [{ label: t('prestige.ok'), variant: 'btn-primary', icon: 'check', onClick: () => {} }];
+    this.openModal({ kind: 'prestige', html, className: 'prestige-modal', actions });
+  }
+
+  /** Подтверждение престижа: показывает итоговые очки и бонус до сброса. */
+  showPrestigeConfirm() {
+    const s = this.state;
+    const gain = prestigeGain(s);
+    if (gain <= 0) { this.showPrestige(); return; }
+    const points = Math.max(0, Math.floor(s.prestige?.points || 0));
+    const total = points + gain;
+    const bonus = Math.round(total * PRESTIGE_COIN_BONUS_PER_POINT * 100);
+    const html = `
+      <div class="modal-ico gold">${uiIcon('prestige')}</div>
+      <h2 class="modal-title">${t('prestige.confirmTitle')}</h2>
+      <p class="modal-text">${t('prestige.confirmText', { gain, total, bonus })}</p>`;
+    this.openModal({
+      kind: 'prestige-confirm',
+      html,
+      className: 'prestige-modal',
+      actions: [
+        {
+          label: t('prestige.confirmYes'), variant: 'btn-gold', icon: 'check',
+          onClick: () => { setTimeout(() => this.handlers.onPrestigeReset?.(), 30); },
+        },
+        { label: t('common.cancel'), variant: 'btn-ghost', onClick: () => {} },
+      ],
+    });
   }
 
   openLeaderboard() {
