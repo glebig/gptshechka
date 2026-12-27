@@ -24,7 +24,8 @@ class AudioEngine {
         return;
       }
     }
-    if (this.ctx.state === 'suspended' && !this.paused) this.ctx.resume().catch(() => {});
+    // На iOS resume() должен вызываться синхронно из жеста; звук всё равно заглушён флагом paused.
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
   }
 
   setMuted(muted) {
@@ -38,8 +39,8 @@ class AudioEngine {
     this.paused = !!paused;
     if (!this.ctx) return;
     try {
-      if (this.paused) this.ctx.suspend();
-      else this.ctx.resume();
+      if (this.paused) this.ctx.suspend()?.catch?.(() => {});
+      else this.ctx.resume()?.catch?.(() => {});
     } catch { /* ignore */ }
   }
 

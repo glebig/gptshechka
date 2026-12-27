@@ -386,6 +386,23 @@ test('submitScore: недоступность, отсутствие автори
   assert.deepEqual(await sdk.submitScore(4), { ok: false, reason: 'unavailable' });
 });
 
+test('submitScore: неавторизованный игрок — setScore не вызывается, очередь пуста', async () => {
+  let availabilityCalls = 0;
+  let scoreCalls = 0;
+  sdk.ysdk = {
+    isAvailableMethod: async () => { availabilityCalls++; return true; },
+    leaderboards: { setScore: async () => { scoreCalls++; } },
+  };
+  sdk.playerAuthorized = false;
+  assert.deepEqual(await sdk.submitScore(12), { ok: false, reason: 'notAuth' });
+  assert.equal(availabilityCalls, 0);
+  assert.equal(scoreCalls, 0);
+  assert.equal(sdk._scorePending, null);
+  assert.equal(sdk._scoreTimer, 0);
+  assert.equal(sdk._lastScoreValue, -1);
+  assert.equal(sdk._log.some((line) => line.includes('leaderboard score submitted')), false);
+});
+
 test('getLeaderboard: notAuth, unavailable, маппинг записей и ошибки', async () => {
   const calls = [];
   sdk.ysdk = {

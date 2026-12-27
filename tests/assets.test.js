@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fx } from '../js/fx.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -37,6 +38,34 @@ test('арт-дирекшн: тёплые токены, без blur/glassmorphis
   }
   assert.ok(/prefers-reduced-motion:\s*reduce/.test(css));
   assert.ok(/body\.is-paused\s+\.orb/.test(css));
+});
+
+test('safe-area, хит-зона закрытия модалок и reduced-motion', () => {
+  const css = read('css/style.css');
+  const modalRoot = css.match(/\.modal-root\s*\{[^}]*\}/)?.[0] || '';
+  for (const side of ['safe-top', 'safe-right', 'safe-bottom', 'safe-left']) {
+    assert.ok(modalRoot.includes(`var(--${side})`), `modal-root без ${side}`);
+  }
+  assert.ok(modalRoot.includes('calc(16px + var(--safe-bottom))'));
+  const app = css.match(/\.app\s*\{[^}]*\}/)?.[0] || '';
+  assert.ok(app.includes('var(--safe-bottom)'), 'нижние панели без safe-bottom');
+  assert.ok(/\.modal-x\s*\{[^}]*width:\s*34px/.test(css));
+  assert.ok(/\.modal-x::before\s*\{[^}]*inset:\s*-6px/.test(css), 'хит-зона .modal-x < 44px');
+  const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduced, /\*,\s*\*::before,\s*\*::after\s*\{[^}]*animation:\s*none\s*!important/);
+  assert.match(reduced, /\.tile-shine\s*\{[^}]*display:\s*none\s*!important/);
+});
+
+test('FX отключён при prefers-reduced-motion', () => {
+  fx.parts.length = 0;
+  fx.texts.length = 0;
+  fx.reduced = true;
+  fx.burst(10, 10);
+  fx.ring(10, 10);
+  fx.confetti(10);
+  fx.floatText(10, 10, '+1');
+  assert.equal(fx.parts.length, 0);
+  assert.equal(fx.texts.length, 0);
 });
 
 test('сборка включает assets и исключает корневой sdk.js', () => {

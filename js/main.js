@@ -875,6 +875,8 @@ document.addEventListener('visibilitychange', onVisibilityChange);
 window.addEventListener('pagehide', () => {
   if (state) flushSave();
 });
+// Первый pointerdown в любом месте интерфейса синхронно разблокирует WebAudio (iOS Safari).
+window.addEventListener('pointerdown', () => { audio.unlock(); }, { capture: true, passive: true });
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', boot);

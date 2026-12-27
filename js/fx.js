@@ -15,13 +15,30 @@ class FxLayer {
     this.h = 0;
     this.running = false;
     this.paused = false;
+    this.reduced = false;
   }
 
   attach(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    try {
+      const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.reduced = !!mql.matches;
+      mql.addEventListener?.('change', (e) => this._setReduced(e.matches));
+    } catch { this.reduced = false; }
     this.resize();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  _setReduced(reduced) {
+    this.reduced = !!reduced;
+    if (!this.reduced) return;
+    this.parts.length = 0;
+    this.texts.length = 0;
+    this.running = false;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this._draw();
   }
 
   resize() {
@@ -45,7 +62,7 @@ class FxLayer {
   }
 
   _schedule() {
-    if (this.running || this.paused) return;
+    if (this.reduced || this.running || this.paused) return;
     if (this.parts.length === 0 && this.texts.length === 0) return;
     this.running = true;
     this.last = performance.now();
@@ -135,6 +152,7 @@ class FxLayer {
 
   /** Взрыв частиц из точки (координаты окна). */
   burst(x, y, opts = {}) {
+    if (this.reduced) return;
     const count = opts.count ?? 12;
     const colors = opts.colors || ['#ffb347', '#d4af37', '#f0e6d2', '#8fae86'];
     const speed = opts.speed ?? 170;
@@ -164,6 +182,7 @@ class FxLayer {
 
   /** Кольцо-вспышка (например, при слиянии). */
   ring(x, y, color = '#ffb347', size = 34) {
+    if (this.reduced) return;
     this.parts.push({
       x, y, vx: 0, vy: 0, gravity: 0, drag: 0, life: 0.4, maxLife: 0.4,
       size, color, shape: 'ring',
@@ -173,6 +192,7 @@ class FxLayer {
 
   /** Конфетти на весь экран (повышение уровня мозга, крупные события). */
   confetti(count = 70) {
+    if (this.reduced) return;
     const colors = ['#ffb347', '#d4af37', '#8fae86', '#f0e6d2', '#c98f5a', '#d97363'];
     for (let i = 0; i < count; i++) {
       this.parts.push({
@@ -199,6 +219,7 @@ class FxLayer {
 
   /** Всплывающая надпись (координаты окна). */
   floatText(x, y, text, opts = {}) {
+    if (this.reduced) return;
     this.texts.push({
       x, y, text,
       vy: opts.vy ?? -52,

@@ -448,6 +448,8 @@ export const sdk = {
   async submitScore(score) {
     if (!this.ysdk?.leaderboards?.setScore) return { ok: false, reason: 'unavailable' };
     if (!Number.isFinite(score) || score <= 0) return { ok: false, reason: 'badscore' };
+    // Для неавторизованного игрока не вызываем setScore и не копим очередь на отправку.
+    if (!this.playerAuthorized) return { ok: false, reason: 'notAuth' };
     const value = Math.floor(score);
     if (value <= this._lastScoreValue) return { ok: false, reason: 'notimproved' };
     if (this._scorePending == null || value > this._scorePending) this._scorePending = value;
@@ -467,6 +469,10 @@ export const sdk = {
 
   async _drainScoreQueue() {
     if (this._scoreInFlight || this._scoreTimer) return { ok: false, reason: 'queued' };
+    if (!this.playerAuthorized) {
+      this._scorePending = null;
+      return { ok: false, reason: 'notAuth' };
+    }
     const value = this._scorePending;
     if (value == null) return { ok: false, reason: 'notimproved' };
     this._scorePending = null;

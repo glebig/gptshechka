@@ -42,6 +42,16 @@ test('названия и описания всех 12 предметов ест
   setLang('ru');
 });
 
+test('рейтинг: мягкая подсказка о входе в таблицу RU/EN', () => {
+  setLang('ru');
+  assert.equal(t('modal.leaderboard.authNote'), 'Войдите, чтобы попасть в таблицу');
+  assert.match(t('modal.leaderboard.notAuth', { level: 3 }), /^Войдите, чтобы попасть в таблицу\. .*3/);
+  setLang('en');
+  assert.equal(t('modal.leaderboard.authNote'), 'Sign in to join the leaderboard');
+  assert.match(t('modal.leaderboard.notAuth', { level: 3 }), /^Sign in to join the leaderboard\. .*3/);
+  setLang('ru');
+});
+
 test('форматирование чисел и времени', () => {
   setLang('ru');
   assert.equal(formatNumber(0), '0');
