@@ -564,6 +564,8 @@ export class UI {
     this.el.coinsVal.textContent = formatNumber(s.coins);
     this.el.energyVal.textContent = `${s.energy}/${max}`;
     this.el.brainLvlVal.textContent = String(s.brainLevel);
+    const lvlLabel = document.getElementById('brainLvlLabel');
+    if (lvlLabel) lvlLabel.textContent = t('common.level');
     this.el.pillEnergy.classList.toggle('is-empty', s.energy < 1);
     const brainMax = s.brainLevel >= BRAIN_MAX_LEVEL;
     const brainTip = brainMax

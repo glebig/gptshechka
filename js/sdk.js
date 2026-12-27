@@ -19,7 +19,10 @@ import {
 
 const INIT_TIMEOUT_MS = 6000;
 const CALL_TIMEOUT_MS = 5000;
+const CLOUD_TIMEOUT_MS = 8000;
+const SCORE_COOLDOWN_MS = 1100;
 const STATE_KEY = 'save';
+const TIMEOUT = Symbol('timeout');
 
 function withTimeout(promise, ms, onTimeout) {
   return new Promise((resolve) => {
@@ -63,9 +66,19 @@ function createMockSdk(mock) {
     },
     on: (event, cb) => { listeners[event] = cb; return () => { delete listeners[event]; }; },
     off: (event, cb) => { if (listeners[event] === cb) delete listeners[event]; },
-    EVENTS: { ACCOUNT_SELECTION_DIALOG_CLOSED: 'ACCOUNT_SELECTION_DIALOG_CLOSED' },
+    EVENTS: {
+      ACCOUNT_SELECTION_DIALOG_OPENED: 'ACCOUNT_SELECTION_DIALOG_OPENED',
+      ACCOUNT_SELECTION_DIALOG_CLOSED: 'ACCOUNT_SELECTION_DIALOG_CLOSED',
+    },
     emit,
     async isAvailableMethod() { return true; },
+    async getStorage() {
+      return {
+        getItem: (k) => window.localStorage.getItem(k),
+        setItem: (k, v) => window.localStorage.setItem(k, v),
+        removeItem: (k) => window.localStorage.removeItem(k),
+      };
+    },
     async getPlayer() {
       return {
         isAuthorized: () => true,
@@ -125,7 +138,7 @@ export const sdk = {
   isMock: false,
   playerAuthorized: false,
   lang: null,
-  /** @type {{onAdOpen?: Function, onAdClose?: Function, onPause?: Function, onResume?: Function, onAccountSwitch?: Function}} */
+  /** @type {{onAdOpen?: Function, onAdClose?: Function, onPause?: Function, onResume?: Function, onAccountDialogOpen?: Function, onAccountSwitch?: Function}} */
   hooks: {},
   sessionStart: Date.now(),
   lastFullscreenAt: 0,
@@ -133,7 +146,11 @@ export const sdk = {
   _fullscreenBusy: false,
   _lastScoreAt: 0,
   _lastScoreValue: -1,
+  _scorePending: null,
+  _scoreTimer: 0,
+  _scoreInFlight: false,
   _methodCache: new Map(),
+  _readySent: false,
   _log: [],
 
   log(msg) {
@@ -144,8 +161,25 @@ export const sdk = {
 
   /** Инициализация SDK. Никогда не бросает исключение — при любой ошибке возвращает управление игре. */
   async init(hooks = {}) {
-    this.hooks = hooks;
+    this.hooks = hooks || {};
     this.sessionStart = Date.now();
+    this.ysdk = null;
+    this.player = null;
+    this.available = false;
+    this.isMock = false;
+    this.playerAuthorized = false;
+    this.lang = null;
+    this.lastFullscreenAt = 0;
+    this._rewardBusy = false;
+    this._fullscreenBusy = false;
+    this._lastScoreAt = 0;
+    this._lastScoreValue = -1;
+    this._scorePending = null;
+    if (this._scoreTimer) { clearTimeout(this._scoreTimer); this._scoreTimer = 0; }
+    this._scoreInFlight = false;
+    this._methodCache.clear();
+    this._readySent = false;
+    this._log = [];
     const params = new URLSearchParams(window.location.search);
     const forceOff = params.get('sdk') === 'off';
     const forceMock = params.get('sdk') === 'mock';
@@ -197,14 +231,20 @@ export const sdk = {
         this.log('event game_api_resume');
         this.hooks.onResume?.('platform');
       });
-      // Смена аккаунта через диалог выбора прогресса — перезагружаем игру и заново читаем данные.
-      const accEvent = y.EVENTS?.ACCOUNT_SELECTION_DIALOG_CLOSED;
-      if (accEvent) {
-        y.on?.(accEvent, () => {
-          this.log('event ACCOUNT_SELECTION_DIALOG_CLOSED');
-          this.hooks.onAccountSwitch?.();
-        });
-      }
+      // Диалог выбора прогресса: на открытии останавливаем синхронизацию,
+      // после закрытия перезагружаем игру и заново читаем выбранный прогресс.
+      const accOpenEvent = y.EVENTS?.ACCOUNT_SELECTION_DIALOG_OPENED || 'ACCOUNT_SELECTION_DIALOG_OPENED';
+      y.on?.(accOpenEvent, () => {
+        this.log('event ACCOUNT_SELECTION_DIALOG_OPENED');
+        this._methodCache.clear();
+        this.hooks.onAccountDialogOpen?.();
+      });
+      const accCloseEvent = y.EVENTS?.ACCOUNT_SELECTION_DIALOG_CLOSED || 'ACCOUNT_SELECTION_DIALOG_CLOSED';
+      y.on?.(accCloseEvent, () => {
+        this.log('event ACCOUNT_SELECTION_DIALOG_CLOSED');
+        this._methodCache.clear();
+        this.hooks.onAccountSwitch?.();
+      });
     } catch (e) {
       console.warn('[SDK] _bindEvents failed:', e);
     }
@@ -212,6 +252,8 @@ export const sdk = {
 
   /** Game Ready: вызывается, когда игра полностью готова к взаимодействию. */
   ready() {
+    if (this._readySent) return;
+    this._readySent = true;
     try {
       this.ysdk?.features?.LoadingAPI?.ready?.();
       if (!this.isMock) this.log('LoadingAPI.ready()');
@@ -228,39 +270,58 @@ export const sdk = {
 
   async isMethodAvailable(name) {
     if (!this.ysdk) return false;
-    if (this._methodCache.has(name)) return this._methodCache.get(name);
+    if (this._methodCache.get(name) === true) return true;
     let ok = false;
     try {
       ok = !!(await withTimeout(this.ysdk.isAvailableMethod(name), 2500, false));
     } catch { ok = false; }
-    this._methodCache.set(name, ok);
+    // Кешируем только успех: временная ошибка/таймаут не должны блокировать метод до конца сессии.
+    if (ok) this._methodCache.set(name, true);
     return ok;
   },
 
   // ─── Облачные сохранения ───────────────────────────────────────────────────
 
-  /** Читает облачное сохранение. Возвращает { save } или null. */
+  /**
+   * Читает облачное сохранение.
+   * @returns {Promise<{ok: true, save: object|null} | {ok: false, reason: string}>}
+   *   ok=false при ошибке/таймауте — вызывающий код не должен перезаписывать облако, не прочитав его.
+   */
   async loadCloud() {
-    if (!this.player) return null;
+    if (!this.player) return { ok: false, reason: 'noPlayer' };
     try {
-      const data = await withTimeout(this.player.getData([STATE_KEY]), CALL_TIMEOUT_MS, null);
-      if (!data || typeof data !== 'object') return null;
+      const data = await withTimeout(this.player.getData([STATE_KEY]), CLOUD_TIMEOUT_MS, TIMEOUT);
+      if (data === TIMEOUT) {
+        this.log('cloud load failed: timeout/error');
+        return { ok: false, reason: 'timeout' };
+      }
+      if (!data || typeof data !== 'object') return { ok: true, save: null };
       const save = data[STATE_KEY];
       if (save && typeof save === 'object') {
         this.log('cloud save loaded');
-        return save;
+        return { ok: true, save };
       }
+      return { ok: true, save: null };
     } catch (e) {
       console.warn('[SDK] loadCloud failed:', e);
+      return { ok: false, reason: 'error' };
     }
-    return null;
   },
 
-  /** Пишет сохранение в облако (flush=true — немедленная отправка). */
+  /** Пишет сохранение в облако (flush=true — немедленная отправка). false — ошибка или таймаут. */
   async saveCloud(state) {
     if (!this.player) return false;
     try {
-      await this.player.setData({ [STATE_KEY]: state }, true);
+      const ok = await withTimeout(
+        Promise.resolve(this.player.setData({ [STATE_KEY]: state }, true)).then(() => true),
+        CLOUD_TIMEOUT_MS,
+        false,
+      );
+      if (!ok) {
+        this.log('cloud save failed: timeout/error');
+        return false;
+      }
+      this.log('cloud save written');
       return true;
     } catch (e) {
       console.warn('[SDK] saveCloud failed:', e);
@@ -293,7 +354,13 @@ export const sdk = {
     return new Promise((resolve) => {
       let rewarded = false;
       let finished = false;
+      let opened = false;
       let watchdog = null;
+      const open = () => {
+        if (opened) return;
+        opened = true;
+        this._adOpen();
+      };
       const finish = (status) => {
         if (finished) return;
         finished = true;
@@ -304,11 +371,11 @@ export const sdk = {
         resolve({ status });
       };
       watchdog = setTimeout(() => finish('error'), 180_000);
-      this._adOpen();
+      open();
       try {
         this.ysdk.adv.showRewardedVideo({
           callbacks: {
-            onOpen: () => { this._adOpen(); },
+            onOpen: open,
             onRewarded: () => { rewarded = true; this.log('rewarded: onRewarded'); },
             onClose: (wasShown) => finish(rewarded ? 'rewarded' : (wasShown ? 'closed' : 'error')),
             onError: (err) => { this.log('rewarded error: ' + JSON.stringify(err || {})); finish('error'); },
@@ -339,7 +406,13 @@ export const sdk = {
     this.lastFullscreenAt = Date.now();
     return new Promise((resolve) => {
       let finished = false;
+      let opened = false;
       let watchdog = null;
+      const open = () => {
+        if (opened) return;
+        opened = true;
+        this._adOpen();
+      };
       const finish = (shown) => {
         if (finished) return;
         finished = true;
@@ -350,11 +423,11 @@ export const sdk = {
         resolve({ shown });
       };
       watchdog = setTimeout(() => finish(false), 120_000);
-      this._adOpen();
+      open();
       try {
         this.ysdk.adv.showFullscreenAdv({
           callbacks: {
-            onOpen: () => { this._adOpen(); },
+            onOpen: open,
             onClose: (wasShown) => finish(!!wasShown),
             onError: (err) => { this.log('fullscreen error: ' + JSON.stringify(err || {})); finish(false); },
           },
@@ -368,25 +441,76 @@ export const sdk = {
 
   // ─── Лидерборды ────────────────────────────────────────────────────────────
 
-  /** Отправляет результат (уровень ИИ-мозга) в лидерборд. Тихо игнорирует ошибки/лимиты. */
+  /**
+   * Отправляет результат (уровень ИИ-мозга) в лидерборд. Тихо игнорирует ошибки/лимиты.
+   * При троттлинге/параллельной отправке запоминает лучший результат и отправляет его после паузы.
+   */
   async submitScore(score) {
     if (!this.ysdk?.leaderboards?.setScore) return { ok: false, reason: 'unavailable' };
     if (!Number.isFinite(score) || score <= 0) return { ok: false, reason: 'badscore' };
-    const now = Date.now();
-    if (now - this._lastScoreAt < 1100) return { ok: false, reason: 'throttle' };
-    if (score <= this._lastScoreValue) return { ok: false, reason: 'notimproved' };
-    const available = await this.isMethodAvailable('leaderboards.setScore');
-    if (!available) return { ok: false, reason: this.playerAuthorized ? 'unavailable' : 'notAuth' };
-    this._lastScoreAt = Date.now();
+    const value = Math.floor(score);
+    if (value <= this._lastScoreValue) return { ok: false, reason: 'notimproved' };
+    if (this._scorePending == null || value > this._scorePending) this._scorePending = value;
+    if (this._scoreInFlight) return { ok: false, reason: 'queued', queued: true };
+    const wait = Math.max(0, SCORE_COOLDOWN_MS - (Date.now() - this._lastScoreAt));
+    if (wait > 0) {
+      if (!this._scoreTimer) {
+        this._scoreTimer = setTimeout(() => {
+          this._scoreTimer = 0;
+          this._drainScoreQueue().catch(() => {});
+        }, wait);
+      }
+      return { ok: false, reason: 'throttle', queued: true };
+    }
+    return this._drainScoreQueue();
+  },
+
+  async _drainScoreQueue() {
+    if (this._scoreInFlight || this._scoreTimer) return { ok: false, reason: 'queued' };
+    const value = this._scorePending;
+    if (value == null) return { ok: false, reason: 'notimproved' };
+    this._scorePending = null;
+    if (value <= this._lastScoreValue) return { ok: false, reason: 'notimproved' };
+    this._scoreInFlight = true;
+    let result;
     try {
-      await this.ysdk.leaderboards.setScore(LEADERBOARD_NAME, Math.floor(score));
-      this._lastScoreValue = score;
-      this.log(`leaderboard score submitted: ${score}`);
-      return { ok: true };
+      const available = await this.isMethodAvailable('leaderboards.setScore');
+      if (!available) {
+        result = { ok: false, reason: this.playerAuthorized ? 'unavailable' : 'notAuth' };
+      } else {
+        this._lastScoreAt = Date.now();
+        const sent = await withTimeout(
+          Promise.resolve(this.ysdk.leaderboards.setScore(LEADERBOARD_NAME, value)).then(() => true),
+          CALL_TIMEOUT_MS,
+          false,
+        );
+        if (sent) {
+          this._lastScoreValue = value;
+          this.log(`leaderboard score submitted: ${value}`);
+          result = { ok: true };
+        } else {
+          result = { ok: false, reason: 'error' };
+        }
+      }
     } catch (e) {
       console.warn('[SDK] setScore failed:', e);
-      return { ok: false, reason: 'error' };
+      result = { ok: false, reason: 'error' };
     }
+    this._scoreInFlight = false;
+    if (this._scorePending != null && this._scorePending > this._lastScoreValue) {
+      const wait = Math.max(0, SCORE_COOLDOWN_MS - (Date.now() - this._lastScoreAt));
+      if (wait > 0) {
+        if (!this._scoreTimer) {
+          this._scoreTimer = setTimeout(() => {
+            this._scoreTimer = 0;
+            this._drainScoreQueue().catch(() => {});
+          }, wait);
+        }
+      } else {
+        this._drainScoreQueue().catch(() => {});
+      }
+    }
+    return result;
   },
 
   /**

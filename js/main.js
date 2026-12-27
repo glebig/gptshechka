@@ -17,10 +17,11 @@ import { fx } from './fx.js';
 import { ambient } from './ambient.js';
 import { UI } from './ui.js';
 import {
-  createStorage, readLocalSave, writeLocalSave, snapshotSave,
+  createStorage, readLocalSave, writeLocalSave, snapshotSave, mergeSaves,
 } from './save.js';
 
 const APP_VERSION = '1.0.0';
+const ACCOUNT_SWITCH_KEY = 'neuro-account-switch';
 
 /** @type {ReturnType<typeof createInitialState>|null} */
 let state = null;
@@ -86,6 +87,11 @@ let cloudTimer = 0;
 let cloudFirstPending = 0;
 let cloudDirty = false;
 let cloudInFlight = false;
+let cloudSynced = false;
+let cloudSuspended = false;
+let cloudFailures = 0;
+let hadLocalSave = false;
+let preferCloudOnBoot = false;
 let lastPeriodicSave = 0;
 
 function saveLocal() {
@@ -102,8 +108,9 @@ function commit() {
 }
 
 function scheduleCloudSave() {
-  if (!sdk.player) return;
+  if (!sdk.player || cloudSuspended) return;
   cloudDirty = true;
+  if (!cloudSynced) return;
   const now = Date.now();
   if (!cloudFirstPending) cloudFirstPending = now;
   clearTimeout(cloudTimer);
@@ -115,30 +122,38 @@ function scheduleCloudSave() {
 async function pushCloudNow() {
   clearTimeout(cloudTimer);
   cloudFirstPending = 0;
-  if (!sdk.player || !cloudDirty || !state) return;
+  if (!sdk.player || !cloudDirty || !state || !cloudSynced || cloudSuspended) return;
   if (cloudInFlight) {
     cloudTimer = setTimeout(pushCloudNow, 400);
     return;
   }
   cloudDirty = false;
   cloudInFlight = true;
+  let ok = false;
   try {
-    await sdk.saveCloud(snapshotSave(state));
+    ok = await sdk.saveCloud(snapshotSave(state));
   } finally {
     cloudInFlight = false;
   }
+  if (!ok) {
+    cloudDirty = true;
+    cloudFailures++;
+    if (cloudFailures <= 3 && cloudSynced && !cloudSuspended) {
+      cloudTimer = setTimeout(pushCloudNow, 5000 * cloudFailures);
+    }
+    return;
+  }
+  cloudFailures = 0;
   if (cloudDirty) scheduleCloudSave();
 }
 
-/** Немедленная запись везде (сворачивание вкладки, pagehide, смена аккаунта). */
+/** Немедленная запись везде (пауза платформы, сворачивание вкладки, pagehide). */
 function flushSave() {
   if (!state) return;
   saveLocal();
-  if (sdk.player) {
-    cloudDirty = false;
-    cloudFirstPending = 0;
-    clearTimeout(cloudTimer);
-    sdk.saveCloud(snapshotSave(state));
+  if (sdk.player && cloudSynced && !cloudSuspended) {
+    cloudDirty = true;
+    pushCloudNow();
   }
 }
 
@@ -579,6 +594,7 @@ function resetProgress() {
   ui.renderAll();
   writeLocalSave(storage, state);
   cloudDirty = true;
+  cloudFailures = 0;
   pushCloudNow();
   ui.toast(t('toast.restart'), 'info');
 }
@@ -674,31 +690,46 @@ function adoptState(cs, fromCloud) {
   }
 }
 
-async function syncCloudOnBoot() {
-  if (!sdk.player) return;
-  const raw = await sdk.loadCloud();
+async function syncCloudOnBoot(attempt = 0) {
+  if (!sdk.player || cloudSuspended) return;
+  const res = await sdk.loadCloud();
   const now = Date.now();
-  if (raw) {
-    const cs = sanitizeState(raw, now, rng);
-    if (!cs) {
-      cloudDirty = true;
-      pushCloudNow();
-      return;
+  if (!res || !res.ok) {
+    // Не перезаписываем облако, пока не прочитали его: ошибка сети/таймаут могут скрывать свежий прогресс.
+    console.warn('[cloud] load failed:', res && res.reason);
+    if (attempt < 2 && !cloudSuspended) {
+      setTimeout(() => {
+        syncCloudOnBoot(attempt + 1).catch((e) => console.warn('[cloud] sync failed:', e));
+      }, 5000 * (attempt + 1));
     }
-    if (cs.updatedAt > state.updatedAt) {
-      // Облако свежее (например, игрок играл с другого устройства) — принимаем его.
+    return;
+  }
+  cloudSynced = true;
+  cloudFailures = 0;
+  if (preferCloudOnBoot) {
+    // После диалога выбора аккаунта доверяем выбранному облачному прогрессу, даже если локальный новее.
+    preferCloudOnBoot = false;
+    try { sessionStorage.removeItem(ACCOUNT_SWITCH_KEY); } catch { /* ignore */ }
+    const cs = res.save ? sanitizeState(res.save, now, rng) : null;
+    if (cs) {
       adoptState(cs, true);
       return;
     }
-    if (state.updatedAt > cs.updatedAt) {
-      cloudDirty = true;
-      pushCloudNow();
-    }
-  } else {
-    // Облака ещё нет — сохраняем текущий прогресс (в т.ч. гостевой).
-    cloudDirty = true;
-    pushCloudNow();
   }
+  const merged = mergeSaves({
+    local: hadLocalSave ? state : null,
+    cloud: res.save,
+    sanitize: (raw) => sanitizeState(raw, now, rng),
+    now,
+    rng,
+  });
+  if (merged.source === 'cloud' && merged.state) {
+    // Облако свежее (например, игрок играл с другого устройства) — принимаем его.
+    adoptState(merged.state, true);
+    return;
+  }
+  if (merged.source === 'none' || merged.pushCloud) cloudDirty = true;
+  if (cloudDirty) pushCloudNow();
   sdk.submitScore(getLeaderboardScore(state));
 }
 
@@ -716,23 +747,38 @@ async function boot() {
 
     // 1. Yandex Games SDK (не дольше таймаута; при недоступности — локальный режим / mock на localhost).
     await sdk.init({
-      onPause: () => pause('platform'),
+      onPause: () => {
+        pause('platform');
+        flushSave();
+      },
       onResume: () => resume('platform'),
       onAdOpen: () => pause('ad'),
       onAdClose: () => resume('ad'),
+      onAccountDialogOpen: () => {
+        cloudSuspended = true;
+        clearTimeout(cloudTimer);
+        pause('account');
+      },
       onAccountSwitch: () => {
-        flushSave();
+        // Не пишем старый прогресс в облако после выбора аккаунта: перезагружаемся и читаем выбранный.
+        cloudSuspended = true;
+        clearTimeout(cloudTimer);
+        try { sessionStorage.setItem(ACCOUNT_SWITCH_KEY, '1'); } catch { /* ignore */ }
         window.location.reload();
       },
     });
     setLang(sdk.lang || (typeof navigator !== 'undefined' && navigator.language) || 'ru');
 
     // 2. Хранилище и сохранение.
-    storage = createStorage(sdk.ysdk);
+    storage = await createStorage(sdk.ysdk);
     rng = createRng(((Date.now() & 0xffffffff) ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
+    try {
+      preferCloudOnBoot = sessionStorage.getItem(ACCOUNT_SWITCH_KEY) === '1';
+    } catch { preferCloudOnBoot = false; }
     const now = Date.now();
     const rawLocal = readLocalSave(storage);
     const local = rawLocal ? sanitizeState(rawLocal, now, rng) : null;
+    hadLocalSave = !!local;
     let offlineGain = 0;
     let offlineElapsed = 0;
     if (local) {

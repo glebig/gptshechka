@@ -6,16 +6,45 @@
  */
 import { SAVE_KEY } from './config.js';
 
+const SAFE_STORAGE_TIMEOUT_MS = 2500;
+
+/** Ждёт промис safeStorage не дольше таймаута; при ошибке/таймауте возвращает null. */
+function resolveStorage(value, ms) {
+  return new Promise((resolve) => {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      resolve(null);
+    }, ms);
+    Promise.resolve(value).then(
+      (v) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(v);
+      },
+      () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(null);
+      },
+    );
+  });
+}
+
 /**
  * Оборачивает хранилище: safeStorage из SDK (если доступно) + зеркало в localStorage.
+ * ysdk.getStorage() может вернуть объект или Promise — поддерживаются оба варианта.
  * Никогда не бросает исключение (приватный режим, переполнение и т.п.).
  * @param {any} ysdk
  */
-export function createStorage(ysdk) {
+export async function createStorage(ysdk) {
   let safe = null;
   try {
     if (ysdk && typeof ysdk.getStorage === 'function') {
-      const s = ysdk.getStorage();
+      const s = await resolveStorage(ysdk.getStorage(), SAFE_STORAGE_TIMEOUT_MS);
       if (s && typeof s.getItem === 'function' && typeof s.setItem === 'function') safe = s;
     }
   } catch { safe = null; }
