@@ -175,4 +175,4 @@
 - События платформы: `game_api_pause/resume` (в т.ч. стартовая реклама), `ACCOUNT_SELECTION_DIALOG_OPENED` (пауза + стоп облака), `ACCOUNT_SELECTION_DIALOG_CLOSED` (метка в `sessionStorage`, reload, приоритет облачного сейва без записи старого прогресса).
 - Реклама: rewarded — награда только по `onRewarded`, `busy`, watchdog 180 с; fullscreen — только после окна уровня, кулдаун 120 с, минимальная сессия 60 с, watchdog 120 с. Лидерборд `brainLevel`: `setScore` не чаще 1,1 с с отправкой лучшего отложенного результата, `getEntries` с фолбэком без авторизации/лидерборда.
 - Локализация: RU/EN, язык из `ysdk.environment.i18n.lang` (RU-семейство → RU, остальные → EN); все ключи проверяются тестом.
-- Сборка: `npm run build` → `dist/neuro-evolution-v1.0.0.zip` (19 файлов, ~441 КБ исходников, ZIP ~206 КБ; без корневого `sdk.js`); графика — инлайн-SVG, шрифты — self-hosted WOFF2 (OFL), нулевые внешние запросы.
+- Сборка: `npm run build` → `dist/neuro-evolution-v1.0.0.zip` (19 файлов, ~443 КБ исходников, ZIP ~207 КБ; без корневого `sdk.js`); графика — инлайн-SVG, шрифты — self-hosted WOFF2 (OFL), нулевые внешние запросы.
