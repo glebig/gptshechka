@@ -54,6 +54,8 @@ test('safe-area, хит-зона закрытия модалок и reduced-moti
   const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
   assert.match(reduced, /\*,\s*\*::before,\s*\*::after\s*\{[^}]*animation:\s*none\s*!important/);
   assert.match(reduced, /\.tile-shine\s*\{[^}]*display:\s*none\s*!important/);
+  assert.match(read('js/ambient.js'), /addEventListener\?\.\('change',[^\n]*_setReduced/);
+  assert.match(read('js/fx.js'), /addEventListener\?\.\('change',[^\n]*_setReduced/);
 });
 
 test('FX отключён при prefers-reduced-motion', () => {

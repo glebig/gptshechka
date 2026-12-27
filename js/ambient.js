@@ -29,8 +29,9 @@ class AmbientNeural {
     this.ctx = canvas.getContext('2d', { alpha: true });
     if (!this.ctx) return;
     try {
-      this.reduced = typeof window.matchMedia === 'function'
-        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.reduced = !!mql.matches;
+      mql.addEventListener?.('change', (e) => this._setReduced(e.matches));
     } catch { this.reduced = false; }
     this.resize();
     window.addEventListener('resize', () => {
@@ -71,6 +72,17 @@ class AmbientNeural {
       });
     }
     this.nodes = nodes;
+  }
+
+  _setReduced(reduced) {
+    this.reduced = !!reduced;
+    if (!this.ctx) return;
+    if (this.reduced) {
+      this.stop();
+      this._draw();
+    } else if (!this.paused) {
+      this.start();
+    }
   }
 
   setPaused(paused) {
