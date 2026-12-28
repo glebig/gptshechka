@@ -22,6 +22,7 @@ const DICT = {
     'hud.brainTipMax': '{name}: ур. {level} (максимум). Открыть древо эволюции',
 
     'collection.open': 'Древо эволюции',
+    'collection.kicker': 'РЕЕСТР РАЗРАБОТОК',
     'collection.title': 'Древо эволюции',
     'collection.subtitle': 'Открыто {n} из {total} технологий',
     'collection.lockedName': '???',
@@ -29,6 +30,7 @@ const DICT = {
     'collection.maxed': 'Все технологии открыты — ты достиг Сингулярности!',
 
     'stats.open': 'Статистика',
+    'stats.kicker': 'ПРОТОКОЛ ИСПЫТАНИЙ',
     'stats.title': 'Статистика',
     'stats.subtitle': 'Твои успехи в эволюции',
     'stats.merges': 'Слияний',
@@ -46,6 +48,8 @@ const DICT = {
     'stats.msHint': 'Каждая веха выдаётся один раз — за первое открытие технологии.',
 
     'ach.open': 'Достижения',
+    'ach.kicker': 'ГРАМОТА',
+    'ach.doneStamp': 'ПРИНЯТО',
     'ach.title': 'Достижения',
     'ach.subtitle': 'Открыто {n} из {total}',
     'ach.done': 'Получено',
@@ -87,6 +91,7 @@ const DICT = {
     'ach.singularity.desc': 'Создай Сингулярность.',
 
     'daily.open': 'Награда дня',
+    'daily.kicker': 'ОТРЫВНОЙ ТАЛОН',
     'daily.title': 'Ежедневная награда',
     'daily.subtitleReady': 'Заходи каждый день и забирай подарок',
     'daily.subtitleDone': 'Сегодняшняя награда уже получена',
@@ -100,11 +105,13 @@ const DICT = {
     'daily.hint': 'Не пропускай дни — на 7-й день самый большой подарок!',
 
     'prestige.open': 'Престиж',
+    'prestige.kicker': 'АКТ ПЕРЕЗАПУСКА',
     'prestige.title': 'Престиж',
     'prestige.subtitle': 'Перезапуск симуляции за постоянный бонус к монетам',
     'prestige.points': 'Очки',
     'prestige.bonus': 'Бонус к монетам',
     'prestige.runs': 'Перезапуски',
+    'prestige.stamp': 'ДОПУЩЕНО',
     'prestige.gainReady': 'Перезапуск даст +{gain} очк. престижа (сейчас {level} ур. ИИ-мозга).',
     'prestige.gainLocked': 'Престиж откроется на {min}-м уровне ИИ-мозга (сейчас {level}).',
     'prestige.ruleBonus': 'Каждое очко престижа навсегда увеличивает доход монет на {percent}% (сейчас +{bonus}%).',
@@ -126,6 +133,7 @@ const DICT = {
     'common.you': 'Ты',
     'common.coinsWord': 'монет',
 
+    'brain.kicker': 'ЛАБОРАТОРНЫЙ ЖУРНАЛ',
     'brain.title': 'ИИ-мозг',
     'brain.level': 'Уровень {level}',
     'brain.xp': '{xp} / {need} XP',
@@ -135,6 +143,7 @@ const DICT = {
     'brain.maxBonus': 'Бонус к монетам: +{bonus}% (максимум)',
 
     'shop.title': 'Магазин',
+    'shop.energy.kicker': 'ЖУРНАЛ СНАБЖЕНИЯ',
     'shop.energy.title': 'Энергия +10',
     'shop.energy.desc': 'Восстановление: 1 ед. каждые 12 с',
     'shop.energy.buy': 'Купить за {price}',
@@ -146,6 +155,7 @@ const DICT = {
     'modal.leaderboard.yourRank': 'Твоё место: {rank}',
     'shop.energy.full': 'Энергия заполнена',
     'shop.energy.fullIn': 'Полное восстановление через {time}',
+    'shop.gen.kicker': 'ПРИБОРНАЯ ПАНЕЛЬ',
     'shop.gen.title': 'Дата-центр',
     'shop.gen.level': 'Уровень {level}',
     'shop.gen.desc': 'Создаёт предметы за 1 энергию. Шансы: {chances}',
@@ -156,6 +166,8 @@ const DICT = {
     'shop.gen.maxEnergy': '+5 к максимуму энергии',
 
     'orders.title': 'Заказы',
+    'orders.kicker': 'НАРЯД-ЗАКАЗ',
+    'orders.stampDone': 'ПРИНЯТО',
     'orders.need': 'Нужно: {count} × {item}',
     'orders.reward': '+{coins} монет · +{xp} XP',
     'orders.claim': 'Сдать заказ',
@@ -169,6 +181,7 @@ const DICT = {
     'tabs.shop': 'Магазин',
 
     'item.tier': 'Уровень {tier}',
+    'tile.maxStamp': 'СИНГУЛЯРНОСТЬ',
     'item.sell': 'Продать за {price}',
     'item.sellShort': 'Продать',
     'item.maxHint': 'Максимальный уровень — слияние невозможно',
@@ -194,6 +207,7 @@ const DICT = {
     'modal.full.text': 'Освободи место: продай ненужный предмет или сдай заказ.',
     'modal.full.ok': 'Понятно',
 
+    'modal.levelup.kicker': 'ПРИКАЗ О ПОВЫШЕНИИ',
     'modal.levelup.title': 'ИИ-мозг прокачан!',
     'modal.levelup.level': 'Уровень {level}',
     'modal.levelup.bonus': 'Постоянный бонус к монетам: +{bonus}%',
@@ -201,6 +215,7 @@ const DICT = {
     'modal.levelup.continue': 'Продолжить',
     'modal.levelup.max': 'Достигнут максимальный уровень!',
 
+    'modal.help.kicker': 'ПАМЯТКА',
     'modal.help.title': 'Как играть',
     'modal.help.s1.title': 'Создавай',
     'modal.help.s1.text': 'Нажимай на Дата-центр в центре поля. Он тратит энергию и создаёт новые предметы.',
@@ -215,6 +230,7 @@ const DICT = {
     'modal.help.resetConfirm': 'Сбросить весь прогресс? Это действие необратимо.',
     'modal.help.resetYes': 'Да, сбросить',
 
+    'modal.leaderboard.kicker': 'ТАБЛИЦА РЕКОРДОВ',
     'modal.leaderboard.title': 'Рейтинг игроков',
     'modal.leaderboard.rank': '№',
     'modal.leaderboard.player': 'Игрок',
@@ -253,6 +269,7 @@ const DICT = {
     'toast.dailyClaimed': 'День {day}: +{coins} монет!',
     'toast.prestigeDone': 'Престиж +{gain}! Очков: {points}, бонус к монетам +{bonus}%',
 
+    'modal.singularity.kicker': 'ОСОБАЯ ОТМЕТКА',
     'modal.singularity.title': 'Сингулярность создана!',
     'modal.singularity.text': 'Ты прошёл путь от первого бита до вершины эволюции искусственного интеллекта.',
     'modal.singularity.stat': 'Создано сингулярностей: {n}',
@@ -279,6 +296,7 @@ const DICT = {
     'hud.brainTipMax': '{name}: Lv. {level} (max). Open the evolution tree',
 
     'collection.open': 'Evolution Tree',
+    'collection.kicker': 'RESEARCH REGISTER',
     'collection.title': 'Evolution Tree',
     'collection.subtitle': '{n} of {total} technologies discovered',
     'collection.lockedName': '???',
@@ -286,6 +304,7 @@ const DICT = {
     'collection.maxed': 'All technologies discovered — you have reached the Singularity!',
 
     'stats.open': 'Statistics',
+    'stats.kicker': 'TEST PROTOCOL',
     'stats.title': 'Statistics',
     'stats.subtitle': 'Your evolution progress',
     'stats.merges': 'Merges',
@@ -303,6 +322,8 @@ const DICT = {
     'stats.msHint': 'Each milestone pays out once, the first time you unlock that tier.',
 
     'ach.open': 'Achievements',
+    'ach.kicker': 'CERTIFICATE',
+    'ach.doneStamp': 'CERTIFIED',
     'ach.title': 'Achievements',
     'ach.subtitle': '{n} of {total} unlocked',
     'ach.done': 'Unlocked',
@@ -344,6 +365,7 @@ const DICT = {
     'ach.singularity.desc': 'Create the Singularity.',
 
     'daily.open': 'Daily reward',
+    'daily.kicker': 'TEAR-OFF COUPON',
     'daily.title': 'Daily reward',
     'daily.subtitleReady': 'Come back every day to claim your gift',
     'daily.subtitleDone': 'Today\'s reward has been claimed',
@@ -357,11 +379,13 @@ const DICT = {
     'daily.hint': 'Don\'t skip days — day 7 has the biggest gift!',
 
     'prestige.open': 'Prestige',
+    'prestige.kicker': 'RESTART ACT',
     'prestige.title': 'Prestige',
     'prestige.subtitle': 'Restart the simulation for a permanent coin bonus',
     'prestige.points': 'Points',
     'prestige.bonus': 'Coin bonus',
     'prestige.runs': 'Restarts',
+    'prestige.stamp': 'APPROVED',
     'prestige.gainReady': 'Restart grants +{gain} prestige point(s) (AI Brain level {level}).',
     'prestige.gainLocked': 'Prestige unlocks at AI Brain level {min} (current level {level}).',
     'prestige.ruleBonus': 'Each prestige point permanently increases coin income by {percent}% (now +{bonus}%).',
@@ -383,6 +407,7 @@ const DICT = {
     'common.you': 'You',
     'common.coinsWord': 'coins',
 
+    'brain.kicker': 'LAB JOURNAL',
     'brain.title': 'AI Brain',
     'brain.level': 'Level {level}',
     'brain.xp': '{xp} / {need} XP',
@@ -392,6 +417,7 @@ const DICT = {
     'brain.maxBonus': 'Coin bonus: +{bonus}% (max)',
 
     'shop.title': 'Shop',
+    'shop.energy.kicker': 'SUPPLY LOG',
     'shop.energy.title': 'Energy +10',
     'shop.energy.desc': 'Regenerates: 1 unit every 12 s',
     'shop.energy.buy': 'Buy for {price}',
@@ -403,6 +429,7 @@ const DICT = {
     'modal.leaderboard.yourRank': 'Your rank: {rank}',
     'shop.energy.full': 'Energy is full',
     'shop.energy.fullIn': 'Fully restored in {time}',
+    'shop.gen.kicker': 'INSTRUMENT PANEL',
     'shop.gen.title': 'Data Center',
     'shop.gen.level': 'Level {level}',
     'shop.gen.desc': 'Spawns items for 1 energy. Chances: {chances}',
@@ -413,6 +440,8 @@ const DICT = {
     'shop.gen.maxEnergy': '+5 max energy',
 
     'orders.title': 'Orders',
+    'orders.kicker': 'WORK ORDER',
+    'orders.stampDone': 'ACCEPTED',
     'orders.need': 'Need: {count} × {item}',
     'orders.reward': '+{coins} coins · +{xp} XP',
     'orders.claim': 'Deliver order',
@@ -426,6 +455,7 @@ const DICT = {
     'tabs.shop': 'Shop',
 
     'item.tier': 'Level {tier}',
+    'tile.maxStamp': 'SINGULARITY',
     'item.sell': 'Sell for {price}',
     'item.sellShort': 'Sell',
     'item.maxHint': 'Max level — cannot be merged',
@@ -451,6 +481,7 @@ const DICT = {
     'modal.full.text': 'Free some space: sell an unneeded item or deliver an order.',
     'modal.full.ok': 'Got it',
 
+    'modal.levelup.kicker': 'PROMOTION ORDER',
     'modal.levelup.title': 'AI Brain upgraded!',
     'modal.levelup.level': 'Level {level}',
     'modal.levelup.bonus': 'Permanent coin bonus: +{bonus}%',
@@ -458,6 +489,7 @@ const DICT = {
     'modal.levelup.continue': 'Continue',
     'modal.levelup.max': 'Maximum level reached!',
 
+    'modal.help.kicker': 'MANUAL',
     'modal.help.title': 'How to play',
     'modal.help.s1.title': 'Spawn',
     'modal.help.s1.text': 'Tap the Data Center in the middle of the board. It spends energy and spawns new items.',
@@ -472,6 +504,7 @@ const DICT = {
     'modal.help.resetConfirm': 'Reset all progress? This cannot be undone.',
     'modal.help.resetYes': 'Yes, reset',
 
+    'modal.leaderboard.kicker': 'LEADERBOARD',
     'modal.leaderboard.title': 'Player leaderboard',
     'modal.leaderboard.rank': '#',
     'modal.leaderboard.player': 'Player',
@@ -510,6 +543,7 @@ const DICT = {
     'toast.dailyClaimed': 'Day {day}: +{coins} coins!',
     'toast.prestigeDone': 'Prestige +{gain}! Points: {points}, coin bonus +{bonus}%',
 
+    'modal.singularity.kicker': 'SPECIAL NOTICE',
     'modal.singularity.title': 'Singularity created!',
     'modal.singularity.text': 'You have journeyed from the first bit to the pinnacle of artificial intelligence.',
     'modal.singularity.stat': 'Singularities created: {n}',

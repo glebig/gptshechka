@@ -6,7 +6,7 @@
  * В архив попадают только файлы игры: index.html, css/, js/, assets/.
  * Файл sdk.js НЕ включается: на платформе путь /sdk.js обслуживает сам Яндекс
  * (подключение <script src="/sdk.js"> остаётся в index.html).
- * assets/fonts/ — self-hosted WOFF2 (Unbounded, Manrope) и лицензии OFL: без CDN-запросов.
+ * assets/fonts/ — self-hosted WOFF2 (Russo One, IBM Plex Mono) и лицензии OFL: без CDN-запросов.
  *
  * Результат: dist/neuro-evolution-v<version>.zip
  */

@@ -1,19 +1,31 @@
 /**
- * «Живой» нейронный фон: медленно дрейфующие узлы и связи на отдельном canvas.
- * Рисуется за интерфейсом (z-index 0), не перехватывает события, ставится на паузу
- * вместе с игрой и отключает анимацию при prefers-reduced-motion.
+ * Фон «Бумажного НИИ»: медленно дрейфующие чертёжные наброски чернилами на бумаге
+ * (штриховые окружности, формулы, стрелки, засечки). Canvas лежит за интерфейсом,
+ * не перехватывает события, встаёт на паузу вместе с игрой и рисует статичный кадр
+ * при prefers-reduced-motion. Видимая плотность — CSS opacity 6% (≤6% поверх бумаги).
  */
-const PALETTE = ['#ffb347', '#d4af37', '#8fae86', '#c98f5a'];
+const INK = '#2b2620';
+const FORMULAS = [
+  'E = mc²',
+  'f(x) = σ(Wx + b)',
+  '∂L/∂w = 0',
+  'y = kx + b',
+  'x ∈ ℝⁿ',
+  'Δv = a·t',
+  'argmax p(y|x)',
+  'λ = 1/√n',
+  'Σ wᵢxᵢ',
+  'n → ∞',
+];
 
-class AmbientNeural {
+class AmbientSketches {
   constructor() {
     /** @type {HTMLCanvasElement|null} */ this.canvas = null;
     /** @type {CanvasRenderingContext2D|null} */ this.ctx = null;
     this.w = 0;
     this.h = 0;
     this.dpr = 1;
-    this.nodes = [];
-    this.linkDist = 150;
+    this.items = [];
     this.raf = 0;
     this.running = false;
     this.paused = false;
@@ -57,21 +69,28 @@ class AmbientNeural {
 
   _seed() {
     const area = Math.max(1, this.w * this.h);
-    const count = Math.max(16, Math.min(46, Math.round(area / 36000)));
-    this.linkDist = Math.min(190, Math.max(112, Math.sqrt(area) * 0.115));
-    const nodes = [];
+    const count = Math.max(8, Math.min(18, Math.round(area / 90000)));
+    const kinds = ['circle', 'formula', 'arrow', 'compass', 'ruler', 'formula'];
+    const items = [];
     for (let i = 0; i < count; i++) {
-      nodes.push({
+      const kind = kinds[i % kinds.length];
+      // Медленный дрейф: 2–7 px/с, чтобы наброски «плыли» по листу, а не мелькали
+      const speed = 2 + Math.random() * 5;
+      const dir = Math.random() * Math.PI * 2;
+      items.push({
+        kind,
         x: Math.random() * this.w,
         y: Math.random() * this.h,
-        vx: (Math.random() - 0.5) * 15,
-        vy: (Math.random() - 0.5) * 15,
-        r: 1.1 + Math.random() * 1.8,
-        color: PALETTE[i % PALETTE.length],
-        phase: Math.random() * Math.PI * 2,
+        vx: Math.cos(dir) * speed,
+        vy: Math.sin(dir) * speed,
+        r: 22 + Math.random() * 46,
+        scale: 0.75 + Math.random() * 0.6,
+        rot: (Math.random() - 0.5) * 0.9,
+        text: FORMULAS[Math.floor(Math.random() * FORMULAS.length)],
+        alpha: 0.55 + Math.random() * 0.35,
       });
     }
-    this.nodes = nodes;
+    this.items = items;
   }
 
   _setReduced(reduced) {
@@ -89,7 +108,10 @@ class AmbientNeural {
     this.paused = !!paused;
     if (!this.ctx) return;
     if (this.paused) this.stop();
-    else if (!this.reduced) this.start();
+    else if (!this.reduced) {
+      this.last = performance.now();
+      this.start();
+    }
   }
 
   start() {
@@ -113,19 +135,16 @@ class AmbientNeural {
       this.raf = requestAnimationFrame(this._frame);
       return;
     }
-    const dt = Math.min(0.06, Math.max(0.001, elapsed / 1000));
+    const dt = Math.min(0.08, Math.max(0.001, elapsed / 1000));
     this.last = t;
-    const w = this.w;
-    const h = this.h;
-    const pad = 24;
-    for (const n of this.nodes) {
-      n.x += n.vx * dt;
-      n.y += n.vy * dt;
-      n.phase += dt * 0.9;
-      if (n.x < -pad) n.x = w + pad;
-      else if (n.x > w + pad) n.x = -pad;
-      if (n.y < -pad) n.y = h + pad;
-      else if (n.y > h + pad) n.y = -pad;
+    const pad = 90;
+    for (const s of this.items) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.x < -pad) s.x = this.w + pad;
+      else if (s.x > this.w + pad) s.x = -pad;
+      if (s.y < -pad) s.y = this.h + pad;
+      else if (s.y > this.h + pad) s.y = -pad;
     }
     this._draw();
     this.raf = requestAnimationFrame(this._frame);
@@ -135,45 +154,91 @@ class AmbientNeural {
     const c = this.ctx;
     if (!c) return;
     c.clearRect(0, 0, this.w, this.h);
-    const nodes = this.nodes;
-    const link = this.linkDist;
-    const link2 = link * link;
-
-    // Связи между близкими узлами
-    for (let i = 0; i < nodes.length; i++) {
-      const a = nodes[i];
-      for (let j = i + 1; j < nodes.length; j++) {
-        const b = nodes[j];
-        const dx = a.x - b.x;
-        const dy = a.y - b.y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 >= link2) continue;
-        const k = 1 - Math.sqrt(d2) / link;
-        c.globalAlpha = k * k * 0.32;
-        c.strokeStyle = a.color;
-        c.lineWidth = 1;
+    c.strokeStyle = INK;
+    c.fillStyle = INK;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    for (const s of this.items) {
+      c.save();
+      c.translate(s.x, s.y);
+      c.rotate(s.rot);
+      c.scale(s.scale, s.scale);
+      c.globalAlpha = s.alpha;
+      c.lineWidth = 1.6;
+      if (s.kind === 'circle') {
+        c.setLineDash([7, 5]);
         c.beginPath();
-        c.moveTo(a.x, a.y);
-        c.lineTo(b.x, b.y);
+        c.arc(0, 0, s.r, 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([]);
+        c.beginPath();
+        c.moveTo(-s.r * 1.15, 0); c.lineTo(s.r * 1.15, 0);
+        c.moveTo(0, -s.r * 1.15); c.lineTo(0, s.r * 1.15);
+        c.stroke();
+        c.beginPath();
+        c.arc(0, 0, 3, 0, Math.PI * 2);
+        c.fill();
+        // штриховка сектора 45°
+        c.lineWidth = 1.2;
+        for (let k = 0; k < 4; k++) {
+          const a = -0.9 + k * 0.22;
+          c.beginPath();
+          c.moveTo(Math.cos(a) * s.r * 0.55, Math.sin(a) * s.r * 0.55);
+          c.lineTo(Math.cos(a) * s.r * 1.02, Math.sin(a) * s.r * 1.02);
+          c.stroke();
+        }
+      } else if (s.kind === 'formula') {
+        c.font = '600 18px "IBM Plex Mono", "Courier New", monospace';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(s.text, 0, 0);
+        c.beginPath();
+        c.moveTo(-52, 14); c.lineTo(52, 14);
+        c.stroke();
+      } else if (s.kind === 'arrow') {
+        const len = s.r * 1.7;
+        c.beginPath();
+        c.moveTo(-len / 2, 0); c.lineTo(len / 2, 0);
+        c.moveTo(len / 2 - 10, -6); c.lineTo(len / 2, 0); c.lineTo(len / 2 - 10, 6);
+        c.stroke();
+        c.setLineDash([3, 4]);
+        c.beginPath();
+        c.moveTo(-len / 2, 0); c.lineTo(-len / 2, -s.r * 0.9);
+        c.moveTo(-len / 2, 0); c.lineTo(-len / 2 + s.r * 0.9, 0);
+        c.stroke();
+        c.setLineDash([]);
+      } else if (s.kind === 'compass') {
+        c.beginPath();
+        c.arc(0, 0, s.r, Math.PI * 1.05, Math.PI * 1.85);
+        c.stroke();
+        c.setLineDash([5, 4]);
+        c.beginPath();
+        c.arc(0, 0, s.r * 0.72, Math.PI * 1.05, Math.PI * 1.85);
+        c.stroke();
+        c.setLineDash([]);
+        c.beginPath();
+        c.moveTo(0, 0); c.lineTo(Math.cos(Math.PI * 1.05) * s.r, Math.sin(Math.PI * 1.05) * s.r);
+        c.moveTo(0, 0); c.lineTo(Math.cos(Math.PI * 1.85) * s.r, Math.sin(Math.PI * 1.85) * s.r);
+        c.stroke();
+        c.beginPath();
+        c.arc(0, 0, 2.6, 0, Math.PI * 2);
+        c.fill();
+      } else if (s.kind === 'ruler') {
+        const w = s.r * 2.2;
+        c.beginPath();
+        c.moveTo(-w / 2, 0); c.lineTo(w / 2, 0);
+        for (let k = 0; k <= 10; k++) {
+          const x = -w / 2 + (w * k) / 10;
+          const tick = k % 5 === 0 ? 12 : 7;
+          c.moveTo(x, 0); c.lineTo(x, -tick);
+        }
         c.stroke();
       }
-    }
-
-    // Светящиеся узлы
-    for (const n of nodes) {
-      const pulse = 0.72 + 0.28 * Math.sin(n.phase);
-      c.fillStyle = n.color;
-      c.globalAlpha = 0.13 * pulse;
-      c.beginPath();
-      c.arc(n.x, n.y, n.r * 4.2, 0, Math.PI * 2);
-      c.fill();
-      c.globalAlpha = 0.82 * pulse;
-      c.beginPath();
-      c.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-      c.fill();
+      c.restore();
     }
     c.globalAlpha = 1;
+    c.setLineDash([]);
   }
 }
 
-export const ambient = new AmbientNeural();
+export const ambient = new AmbientSketches();

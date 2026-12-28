@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#1e1e24">
+  <meta name="theme-color" content="#f2ead8">
   <meta name="description" content="НейроЭволюция — казуальная merge-игра: сливай технологии, прокачивай ИИ-мозг и создай Сингулярность!">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>НейроЭволюция — merge-игра об эволюции ИИ</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e1e24'/%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%232b2a30' stroke='%23ffb347' stroke-width='3'/%3E%3Cpath d='M23 42V22l18 20V22' fill='none' stroke='%23ffb347' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="preload" href="assets/fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23f2ead8'/%3E%3Crect x='5' y='5' width='54' height='54' fill='%23faf5e6' stroke='%232b2620' stroke-width='4'/%3E%3Cpath d='M19 45V19h6l14 17V19h6v26h-6L25 28v17z' fill='%232b2620'/%3E%3Crect x='11' y='49' width='42' height='5' fill='%23b3402a'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/russo-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/plex-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/overlays.css">
+  <link rel="stylesheet" href="css/modals.css">
 
   <!--
     Yandex Games SDK.
@@ -22,14 +24,11 @@
   <script src="/sdk.js"></script>
 </head>
 <body>
-  <!-- Декоративный фон -->
+  <!-- Декоративный фон: бумага, миллиметровка, чертёжные наброски, зерно -->
   <div class="bg" aria-hidden="true">
-    <div class="bg-grid"></div>
-    <canvas id="bgCanvas" class="bg-neural"></canvas>
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
-    <div class="bg-vignette"></div>
+    <div class="bg-graph"></div>
+    <canvas id="bgCanvas" class="bg-sketches"></canvas>
+    <div class="bg-grain"></div>
   </div>
 
   <canvas id="fx" aria-hidden="true"></canvas>
@@ -38,9 +37,10 @@
   <div id="boot" class="boot">
     <div class="boot-logo">
       <svg viewBox="0 0 64 64" aria-hidden="true">
-        <rect x="4" y="4" width="56" height="56" rx="14" fill="#2b2a30" stroke="#ffb347" stroke-width="3"/>
-        <circle cx="32" cy="32" r="18" fill="none" stroke="#d4af37" stroke-width="2" opacity=".65"/>
-        <path d="M23.5 41V23l17 18V23" fill="none" stroke="#ffb347" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="4" y="4" width="56" height="56" fill="#faf5e6" stroke="#2b2620" stroke-width="3"/>
+        <rect x="9" y="9" width="46" height="46" fill="none" stroke="#2b2620" stroke-width="1" stroke-dasharray="3 2"/>
+        <path d="M20 45V19h6l12 16V19h6v26h-6L26 29v16z" fill="#2b2620"/>
+        <rect x="14" y="48" width="36" height="4" fill="#b3402a"/>
       </svg>
     </div>
     <div class="boot-title">НейроЭволюция</div>
@@ -58,18 +58,19 @@
       </div>
 
       <div class="hud-stats">
-        <div class="pill pill-coins" id="pillCoins" title="Монеты">
+        <button class="pill pill-coins" id="pillCoins" title="Монеты" type="button">
           <span class="pill-ico" id="icoCoins"></span>
-          <span class="pill-val" id="coinsVal">0</span>
-        </div>
+          <span class="pill-val mono" id="coinsVal">0</span>
+        </button>
         <button class="pill pill-energy" id="pillEnergy" title="Энергия" type="button">
           <span class="pill-ico" id="icoEnergy"></span>
-          <span class="pill-val" id="energyVal">30/30</span>
-          <span class="pill-sub" id="energyTimer"></span>
+          <span class="energy-cells" id="energyCells" aria-hidden="true"></span>
+          <span class="pill-val mono" id="energyVal">30/30</span>
+          <span class="pill-sub mono" id="energyTimer"></span>
         </button>
         <button class="pill pill-brain" id="pillBrain" type="button" title="ИИ-мозг / Древо эволюции" aria-label="ИИ-мозг">
           <span class="pill-ico" id="icoBrain"></span>
-          <span class="pill-val"><span id="brainLvlLabel">Ур.</span> <b id="brainLvlVal">1</b></span>
+          <span class="pill-val"><span class="pill-lvl-label" id="brainLvlLabel">Ур.</span> <b class="mono" id="brainLvlVal">1</b></span>
         </button>
       </div>
 

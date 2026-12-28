@@ -10,7 +10,7 @@ import {
   DAILY_REWARDS, DAILY_CYCLE_DAYS, PRESTIGE_MIN_BRAIN_LEVEL, PRESTIGE_COIN_BONUS_PER_POINT,
 } from './config.js';
 import { t, itemName, itemDesc, formatNumber, formatTime, formatPlayTime, getLang } from './i18n.js';
-import { uiIcon, itemGlyph, generatorGlyph, brainGlyph } from './icons.js';
+import { uiIcon, itemGlyph, generatorGlyph, brainGlyph, tierBand } from './icons.js';
 import { fx } from './fx.js';
 import { audio } from './audio.js';
 import {
@@ -52,13 +52,13 @@ export class UI {
       'app', 'board', 'boardFrame', 'stage', 'panelShop', 'panelOrders', 'dock', 'tabOrders', 'tabShop',
       'tabOrdersDot', 'tabShopDot', 'tabOrdersLabel', 'tabShopLabel', 'sellBar', 'hintBubble', 'fx',
       'modalRoot', 'toasts', 'pillCoins', 'pillEnergy', 'pillBrain', 'coinsVal', 'energyVal', 'energyTimer',
-      'brainLvlVal', 'btnRating', 'btnHelp', 'btnSound', 'boardShake', 'boot',
+      'brainLvlVal', 'btnRating', 'btnHelp', 'btnSound', 'boardShake', 'boot', 'energyCells',
     ]) el[id] = $(id);
 
     fx.attach(el.fx);
 
     // Статичные иконки
-    $('brandMark').innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#2b2a30" stroke="#ffb347" stroke-width="3"/><circle cx="32" cy="32" r="18" fill="none" stroke="#d4af37" stroke-width="2" opacity=".65"/><path d="M23.5 41V23l17 18V23" fill="none" stroke="#ffb347" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    $('brandMark').innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" fill="#faf5e6" stroke="#2b2620" stroke-width="3"/><rect x="7.5" y="7.5" width="49" height="49" fill="none" stroke="#2b2620" stroke-width="1" stroke-dasharray="3 2"/><path d="M21 46V19h5.5L40 38V19h5v27h-5.5L27 27v19z" fill="#2b2620"/><rect x="14" y="49" width="36" height="4" fill="#b3402a"/></svg>`;
     $('icoCoins').innerHTML = uiIcon('coin');
     $('icoEnergy').innerHTML = uiIcon('bolt');
     $('icoBrain').innerHTML = brainGlyph();
@@ -106,6 +106,7 @@ export class UI {
   _buildShopPanel() {
     this.el.panelShop.innerHTML = `
       <section class="card brain-card" aria-live="off">
+        <div class="card-kicker">${t('brain.kicker')}</div>
         <div class="brain-head">
           <div class="brain-ico" id="brainIco">${brainGlyph()}</div>
           <div class="brain-info">
@@ -114,7 +115,7 @@ export class UI {
             <div class="small muted" id="brainXpText" style="margin-top:4px">0 / 60 XP</div>
           </div>
         </div>
-        <div class="brain-bonus"><span style="width:14px;height:14px;display:inline-flex;color:var(--gold)" id="brainBonusIco"></span><span id="brainBonusText"></span></div>
+        <div class="brain-bonus"><span style="width:14px;height:14px;display:inline-flex;color:var(--red)" id="brainBonusIco"></span><span id="brainBonusText"></span></div>
         <div class="brain-next" id="brainNextText"></div>
         <button class="evo-link evo-link-daily" id="btnDaily" type="button">
           <span class="evo-link-ico">${uiIcon('gift')}</span>
@@ -143,10 +144,14 @@ export class UI {
         </button>
       </section>
 
-      <section class="card shop-card">
+      <section class="card shop-card gen-card">
+        <span class="rivet rivet-tl" aria-hidden="true"></span><span class="rivet rivet-tr" aria-hidden="true"></span><span class="rivet rivet-bl" aria-hidden="true"></span><span class="rivet rivet-br" aria-hidden="true"></span>
+        <div class="card-kicker">${t('shop.gen.kicker')}</div>
         <div class="card-head">
-          <h3 class="card-title">${generatorGlyph() ? '' : ''}${t('shop.gen.title')} <span class="lvl-badge" id="genLvlBadge"></span></h3>
+          <h3 class="card-title">${t('shop.gen.title')} <span class="lvl-badge" id="genLvlBadge"></span></h3>
         </div>
+        <div class="gen-slot-bar" aria-hidden="true"></div>
+        <div class="gen-ticks" id="genTicks" aria-hidden="true"></div>
         <div class="chances" id="genChances"></div>
         <div class="chances" id="genNextChances"></div>
         <div class="shop-desc" id="genDesc"></div>
@@ -156,6 +161,7 @@ export class UI {
       </section>
 
       <section class="card shop-card">
+        <div class="card-kicker">${t('shop.energy.kicker')}</div>
         <div class="card-head">
           <h3 class="card-title">${t('shop.energy.title')}</h3>
           <span class="lvl-badge" id="energyBadge">30/30</span>
@@ -174,6 +180,7 @@ export class UI {
     this.el.brainBonusText = $('brainBonusText');
     this.el.brainNextText = $('brainNextText');
     this.el.genLvlBadge = $('genLvlBadge');
+    this.el.genTicks = $('genTicks');
     this.el.genChances = $('genChances');
     this.el.genNextChances = $('genNextChances');
     this.el.genDesc = $('genDesc');
@@ -204,7 +211,10 @@ export class UI {
     this.el.btnAdEnergy.addEventListener('click', () => this.handlers.onAdEnergy?.());
     this.el.panelOrders.innerHTML = `
       <div class="panel-head">
-        <h2 class="card-title">${t('orders.title')}</h2>
+        <div>
+          <div class="card-kicker">${t('orders.kicker')}</div>
+          <h2 class="card-title">${t('orders.title')}</h2>
+        </div>
         <span class="pill pill-soft" id="ordersReadyBadge" hidden></span>
       </div>
       <div class="orders" id="ordersList"></div>`;
@@ -315,19 +325,16 @@ export class UI {
   // ─── Тайлы ───────────────────────────────────────────────────────────────
   tileHTML(tier, { uid = null } = {}) {
     const def = ITEM_BY_TIER[tier];
-    let fxClass = '';
-    if (tier >= MAX_TIER) fxClass = ' max-tier';
-    else if (tier >= 10) fxClass = ' tier-legend';
-    else if (tier >= 8) fxClass = ' tier-epic';
-    else if (tier >= 6) fxClass = ' tier-rare';
-    const shine = tier >= 8 ? '<span class="tile-shine"></span>' : '';
-    return `<div class="tile${fxClass}"${uid != null ? ` data-uid="${uid}"` : ''} data-tier="${tier}" style="--c1:${def.color};--c2:${def.color2}"><span class="tile-glow"></span>${shine}${itemGlyph(tier)}<span class="tile-tier">${tier}</span></div>`;
+    const band = tierBand(tier);
+    const bandClass = band === 4 ? ' tier-max' : band === 3 ? ' tier-red' : band === 2 ? ' tier-blue' : '';
+    const stamp = tier >= MAX_TIER ? `<span class="tile-stamp">${t('tile.maxStamp')}</span>` : '';
+    return `<div class="tile${bandClass}"${uid != null ? ` data-uid="${uid}"` : ''} data-tier="${tier}" style="--c1:${def.color};--c2:${def.color2};--hatch:${tier}"><span class="tile-hatch"></span>${itemGlyph(tier)}<span class="tile-tier">${tier}</span>${stamp}</div>`;
   }
 
   genTileHTML(level = 1) {
     const pips = Array.from({ length: MAX_GENERATOR_LEVEL }, (_, i) =>
       `<i${i < level ? ' class="on"' : ''}></i>`).join('');
-    return `<div class="tile gen" data-gen="1" data-lvl="${level}" role="button" aria-label="${t('generator.label')}"><span class="tile-shine"></span>${generatorGlyph()}<span class="gen-pips" aria-hidden="true">${pips}</span><span class="gen-cost">${uiIcon('bolt')}1</span></div>`;
+    return `<div class="tile gen" data-gen="1" data-lvl="${level}" role="button" aria-label="${t('generator.label')}"><span class="gen-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="gen-slot" aria-hidden="true"></span>${generatorGlyph()}<span class="gen-pips" aria-hidden="true">${pips}</span><span class="gen-cost">${uiIcon('bolt')}1</span></div>`;
   }
 
   renderBoard(opts = {}) {
@@ -563,6 +570,13 @@ export class UI {
     const max = getMaxEnergy(s);
     this.el.coinsVal.textContent = formatNumber(s.coins);
     this.el.energyVal.textContent = `${s.energy}/${max}`;
+    if (this.el.energyCells) {
+      const cells = 10;
+      const lit = s.energy <= 0 ? 0 : Math.max(1, Math.round((s.energy / max) * cells));
+      let cellsHtml = '';
+      for (let i = 0; i < cells; i++) cellsHtml += `<i${i < lit ? ' class="on"' : ''}></i>`;
+      this.el.energyCells.innerHTML = cellsHtml;
+    }
     this.el.brainLvlVal.textContent = String(s.brainLevel);
     const lvlLabel = document.getElementById('brainLvlLabel');
     if (lvlLabel) lvlLabel.textContent = t('common.level');
@@ -638,6 +652,10 @@ export class UI {
     const max = getMaxEnergy(s);
 
     this.el.genLvlBadge.textContent = `${t('common.level')} ${s.generatorLevel}/${MAX_GENERATOR_LEVEL}`;
+    if (this.el.genTicks) {
+      this.el.genTicks.innerHTML = Array.from({ length: MAX_GENERATOR_LEVEL }, (_, i) =>
+        `<i${i < s.generatorLevel ? ' class="on"' : ''}></i>`).join('');
+    }
     this.el.genChances.innerHTML = this._chanceChips(gen.weights, false);
     if (next) {
       this.el.genNextChances.innerHTML = `<span class="small muted" style="width:100%">${t('shop.gen.chancesNext', { chances: '' }).trim()}</span>` + this._chanceChips(next.weights, true);
@@ -711,11 +729,13 @@ export class UI {
       }
       html += `
         <article class="order-card${ready ? ' is-ready' : ''}${claimed ? ' is-claimed' : ''}" data-order="${o.id}">
+          <span class="order-kicker">${t('orders.kicker')}</span>
           <div class="order-top">
             <div class="mini-tile" style="--c1:${def.color};--c2:${def.color2}">${itemGlyph(o.tier)}<span class="mini-tier">${o.tier}</span></div>
             <div class="order-info">
               <div class="order-name">${itemName(o.tier)}${countLabel}</div>
               <div class="order-prog${have >= o.count && !claimed ? ' is-ok' : ''}">${claimed ? t('orders.claimed') : `${have}/${o.count}`}</div>
+              ${ready || claimed ? `<span class="order-stamp">${t('orders.stampDone')}</span>` : ''}
             </div>
           </div>
           <div class="order-reward">
@@ -899,23 +919,21 @@ export class UI {
   }
 
   fxSpawn(cellIndex, tier) {
-    const def = ITEM_BY_TIER[tier];
     const c = this.cellCenter(cellIndex);
-    fx.burst(c.x, c.y, { colors: [def.color, def.color2, '#ffffff'], count: 7, speed: 120, size: 4, life: 0.4 });
+    fx.burst(c.x, c.y, { colors: ['#faf5e6', '#e8b23a', '#2f5d8a', '#b3402a', '#2b2620'], count: 7, speed: 120, size: 4, life: 0.4 });
   }
 
   fxMerge(cellIndex, tier, res) {
-    const def = ITEM_BY_TIER[tier];
     const c = this.cellCenter(cellIndex);
-    fx.ring(c.x, c.y, def.color, Math.max(26, this.cellSize * 0.6));
+    fx.ring(c.x, c.y, tier >= 9 ? '#b3402a' : '#2b2620', Math.max(26, this.cellSize * 0.6));
     fx.burst(c.x, c.y, {
-      colors: ['#ffb347', '#e8c15a', '#fff3d6', '#f0b24f'],
+      colors: ['#faf5e6', '#e8b23a', '#b3402a', '#2f5d8a', '#2b2620'],
       count: tier >= 9 ? 28 : 14, speed: 170 + tier * 9, size: 4.6,
     });
     const y = c.y - this.cellSize * 0.4;
-    if (res.mergeCoins > 0) fx.floatText(c.x, y, `+${formatNumber(res.mergeCoins)}`, { color: '#ffd98a', size: 20 });
+    if (res.mergeCoins > 0) fx.floatText(c.x, y, `+${formatNumber(res.mergeCoins)}`, { color: '#2b2620', size: 20 });
     if (res.xp > 0 && !(res.levels && res.levels.length)) {
-      fx.floatText(c.x, y - 21, `+${res.xp} XP`, { color: '#b9d3a8', size: 15 });
+      fx.floatText(c.x, y - 21, `+${res.xp} XP`, { color: '#2f5d8a', size: 15 });
     }
     if (tier >= MAX_TIER) fx.confetti(90);
   }
@@ -926,9 +944,9 @@ export class UI {
   }
 
   fxCoinsAt(x, y, amount, xp = 0) {
-    fx.burst(x, y, { colors: ['#ffb347', '#d4af37', '#fff3d6'], count: 10, speed: 150, size: 4.5 });
-    fx.floatText(x, y, `+${formatNumber(amount)}`, { color: '#ffd98a', size: 22 });
-    if (xp > 0) fx.floatText(x, y - 22, `+${xp} XP`, { color: '#b9d3a8', size: 15 });
+    fx.burst(x, y, { colors: ['#faf5e6', '#e8b23a', '#2f5d8a', '#b3402a', '#2b2620'], count: 10, speed: 150, size: 4.5 });
+    fx.floatText(x, y, `+${formatNumber(amount)}`, { color: '#2b2620', size: 22 });
+    if (xp > 0) fx.floatText(x, y - 22, `+${xp} XP`, { color: '#2f5d8a', size: 15 });
   }
 
   fxOrder(orderId, amount, xp = 0) {
@@ -941,15 +959,15 @@ export class UI {
 
   fxSell(cellIndex, amount) {
     const c = this.cellCenter(cellIndex);
-    fx.burst(c.x, c.y, { colors: ['#ffb347', '#d4af37', '#fff3d6'], count: 9, speed: 140, size: 4.5 });
-    fx.floatText(c.x, c.y - this.cellSize * 0.3, `+${formatNumber(amount)}`, { color: '#ffd98a', size: 20 });
+    fx.burst(c.x, c.y, { colors: ['#faf5e6', '#e8b23a', '#2f5d8a', '#b3402a', '#2b2620'], count: 9, speed: 140, size: 4.5 });
+    fx.floatText(c.x, c.y - this.cellSize * 0.3, `+${formatNumber(amount)}`, { color: '#2b2620', size: 20 });
   }
 
-  /** Веха открытия тира: латунное кольцо и сумма награды над клеткой. */
+  /** Веха открытия тира: красный штамп-кольцо и сумма награды над клеткой. */
   fxMilestone(cellIndex, amount) {
     const c = this.cellCenter(cellIndex);
-    fx.ring(c.x, c.y, '#d4af37', 30);
-    fx.floatText(c.x, c.y - this.cellSize * 0.72, `+${formatNumber(amount)}`, { color: '#fff3d6', size: 18 });
+    fx.ring(c.x, c.y, '#b3402a', 30);
+    fx.floatText(c.x, c.y - this.cellSize * 0.72, `+${formatNumber(amount)}`, { color: '#2b2620', size: 18 });
   }
 
   fxLevelUp() {
@@ -1051,7 +1069,7 @@ export class UI {
     const bonus = Math.round((brainCoinMult(level) - 1) * 100);
     const html = `
       <div class="levelup">
-        <div class="levelup-glow"></div>
+        <div class="modal-kicker">${t('modal.levelup.kicker')}</div>
         <div class="levelup-brain">${brainGlyph()}</div>
         <h2 class="levelup-title">${level >= BRAIN_MAX_LEVEL ? t('modal.levelup.max') : t('modal.levelup.title')}</h2>
         <div class="levelup-level">${uiIcon('star')} ${t('modal.levelup.level', { level })}</div>
@@ -1100,6 +1118,7 @@ export class UI {
     const steps = [1, 2, 3, 4].map((n) =>
       `<div class="help-step"><div class="help-num">${n}</div><div><h3>${t(`modal.help.s${n}.title`)}</h3><p>${t(`modal.help.s${n}.text`)}</p></div></div>`).join('');
     const html = `
+      <div class="modal-kicker">${t('modal.help.kicker')}</div>
       <h2 class="modal-title">${t('modal.help.title')}</h2>
       ${steps}
       <p class="help-tip">${t('modal.help.tip')}</p>
@@ -1141,10 +1160,10 @@ export class UI {
     fx.confetti(140);
     const html = `
       <div class="singularity">
-        <div class="singularity-glow"></div>
+        <div class="modal-kicker">${t('modal.singularity.kicker')}</div>
         <div class="singularity-orb-wrap">
           <span class="singularity-ring"></span>
-          <div class="singularity-orb" style="--c1:${def.color};--c2:${def.color2}">${itemGlyph(MAX_TIER)}</div>
+          <div class="singularity-orb">${itemGlyph(MAX_TIER)}</div>
         </div>
         <h2 class="singularity-title">${t('modal.singularity.title')}</h2>
         <p class="singularity-text">${t('modal.singularity.text')}</p>
@@ -1179,6 +1198,7 @@ export class UI {
     }
     const def = ITEM_BY_TIER[initial];
     const html = `
+      <div class="modal-kicker">${t('collection.kicker')}</div>
       <h2 class="modal-title">${t('collection.title')}</h2>
       <p class="evo-sub">${t('collection.subtitle', { n: found, total: MAX_TIER })}</p>
       <div class="evo-progress"><i style="width:${((found / MAX_TIER) * 100).toFixed(1)}%"></i></div>
@@ -1257,6 +1277,7 @@ export class UI {
       </div>`;
     }).join('');
     const html = `
+      <div class="modal-kicker">${t('stats.kicker')}</div>
       <h2 class="modal-title">${t('stats.title')}</h2>
       <p class="stats-sub">${t('stats.subtitle')}</p>
       <div class="stats-grid">${cards}${maxCard}</div>
@@ -1282,7 +1303,7 @@ export class UI {
       const pct = Math.min(100, (cur / a.target) * 100);
       const fmt = (v) => (a.metric === 'playSec' ? formatPlayTime(v) : formatNumber(Math.floor(v)));
       const progress = done
-        ? `<span class="ach-done-tag">${uiIcon('check')}${t('ach.done')}</span>`
+        ? `<span class="ach-done-tag">${uiIcon('check')}${t('ach.doneStamp')}</span>`
         : `${fmt(cur)} / ${fmt(a.target)}`;
       return `<div class="ach-item${done ? ' is-done' : ' is-locked'}">
         ${achIcon(a)}
@@ -1298,6 +1319,7 @@ export class UI {
       </div>`;
     }).join('');
     const html = `
+      <div class="modal-kicker">${t('ach.kicker')}</div>
       <h2 class="modal-title">${t('ach.title')}</h2>
       <p class="stats-sub">${t('ach.subtitle', { n: doneCount, total: ACHIEVEMENTS.length })}</p>
       <div class="evo-progress"><i style="width:${((doneCount / ACHIEVEMENTS.length) * 100).toFixed(1)}%"></i></div>
@@ -1324,6 +1346,7 @@ export class UI {
     const html = `
       <div class="daily-head">
         <div class="daily-gift">${uiIcon('gift')}</div>
+        <div class="modal-kicker">${t('daily.kicker')}</div>
         <h2 class="modal-title">${t('daily.title')}</h2>
         <p class="stats-sub">${status.canClaim ? t('daily.subtitleReady') : t('daily.subtitleDone')}</p>
         ${status.streak > 0 ? `<div class="daily-streak">${uiIcon('flame')}<span>${t('daily.streak', { n: status.streak })}</span></div>` : ''}
@@ -1351,6 +1374,7 @@ export class UI {
       ? t('prestige.gainReady', { gain, level: s.brainLevel })
       : t('prestige.gainLocked', { min: PRESTIGE_MIN_BRAIN_LEVEL, level: s.brainLevel });
     const html = `
+      <div class="modal-kicker">${t('prestige.kicker')}</div>
       <h2 class="modal-title">${t('prestige.title')}</h2>
       <p class="stats-sub">${t('prestige.subtitle')}</p>
       <div class="prestige-head">
@@ -1361,7 +1385,7 @@ export class UI {
           <div class="prestige-stat"><span>${t('prestige.runs')}</span><b>${formatNumber(runs)}</b></div>
         </div>
       </div>
-      <div class="prestige-gain${gain > 0 ? ' is-ready' : ''}">${gainText}</div>
+      <div class="prestige-gain${gain > 0 ? ' is-ready' : ''}">${gain > 0 ? `<span class="prestige-stamp">${t('prestige.stamp')}</span> ` : ''}${gainText}</div>
       <ul class="prestige-rules">
         <li>${t('prestige.ruleBonus', { percent: perPoint, bonus })}</li>
         <li>${t('prestige.ruleReset')}</li>
@@ -1388,7 +1412,8 @@ export class UI {
     const total = points + gain;
     const bonus = Math.round(total * PRESTIGE_COIN_BONUS_PER_POINT * 100);
     const html = `
-      <div class="modal-ico gold">${uiIcon('prestige')}</div>
+      <div class="modal-kicker">${t('prestige.kicker')}</div>
+      <div class="modal-ico red">${uiIcon('prestige')}</div>
       <h2 class="modal-title">${t('prestige.confirmTitle')}</h2>
       <p class="modal-text">${t('prestige.confirmText', { gain, total, bonus })}</p>`;
     this.openModal({
@@ -1409,7 +1434,8 @@ export class UI {
     this._lbOpen = true;
     this.openModal({
       kind: 'leaderboard',
-      html: `<h2 class="modal-title">${t('modal.leaderboard.title')}</h2>
+      html: `<div class="modal-kicker">${t('modal.leaderboard.kicker')}</div>
+        <h2 class="modal-title">${t('modal.leaderboard.title')}</h2>
         <div id="lbBody" class="lb-state"><div class="spinner"></div>${t('modal.leaderboard.loading')}</div>`,
       onClose: () => { this._lbOpen = false; },
     });
@@ -1452,7 +1478,7 @@ export class UI {
   }
 }
 
-/** Иконка достижения: предмет из цветной плитки или UI-иконка на латунной. */
+/** Иконка достижения: предмет в цветной плитке или UI-иконка в розетке-печати. */
 function achIcon(ach) {
   const [kind, value] = String(ach.icon || '').split(':');
   if (kind === 'tier') {

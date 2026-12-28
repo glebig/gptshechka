@@ -353,8 +353,8 @@ function onUpgradeGenerator() {
   ui.bumpGenerator();
   audio.play('buy');
   const c = fx.constructor.centerOf(ui.cells[17]);
-  fx.ring(c.x, c.y, '#ffb347', 36);
-  fx.burst(c.x, c.y, { colors: ['#ffb347', '#d4af37', '#fff3d6'], count: 14, speed: 150, size: 4.5 });
+  fx.ring(c.x, c.y, '#2f5d8a', 36);
+  fx.burst(c.x, c.y, { colors: ['#faf5e6', '#e8b23a', '#b3402a', '#2f5d8a', '#2b2620'], count: 14, speed: 150, size: 4.5 });
   ui.toast(t('toast.generatorUp', { level: res.level }), 'success');
   notifyAchievements(res.achievements);
   commit();
@@ -374,8 +374,8 @@ function onBuyEnergy() {
   ui.bumpCoins();
   ui.renderAll();
   const c = fx.constructor.centerOf(ui.el.pillEnergy);
-  fx.burst(c.x, c.y, { colors: ['#ffb347', '#e8c15a', '#fff3d6'], count: 10, speed: 130, size: 4 });
-  fx.floatText(c.x, c.y - 10, `+${res.energy}`, { color: '#ffd98a', size: 18 });
+  fx.burst(c.x, c.y, { colors: ['#faf5e6', '#2f5d8a', '#e8b23a', '#b3402a'], count: 10, speed: 130, size: 4 });
+  fx.floatText(c.x, c.y - 10, `+${res.energy}`, { color: '#2f5d8a', size: 18 });
   ui.toast(t('toast.energyBought'), 'success');
   commit();
 }
@@ -398,8 +398,8 @@ async function onAdEnergy() {
     ui.renderAll();
     if (gained > 0) {
       const c = fx.constructor.centerOf(ui.el.pillEnergy);
-      fx.burst(c.x, c.y, { colors: ['#ffb347', '#e8c15a', '#fff3d6'], count: 12, speed: 140, size: 4.2 });
-      fx.floatText(c.x, c.y - 10, `+${gained}`, { color: '#ffd98a', size: 19 });
+      fx.burst(c.x, c.y, { colors: ['#faf5e6', '#2f5d8a', '#e8b23a', '#b3402a'], count: 12, speed: 140, size: 4.2 });
+      fx.floatText(c.x, c.y - 10, `+${gained}`, { color: '#2f5d8a', size: 19 });
       ui.toast(t('toast.adEnergyGot', { n: gained }), 'success');
     } else {
       ui.toast(t('toast.energyFull'), 'info');
