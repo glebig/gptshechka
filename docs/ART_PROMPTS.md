@@ -1,19 +1,19 @@
 # Промпты для арта «НейроЭволюция» (Midjourney v6 / Stable Diffusion SDXL)
 
-Игра работает на инлайн-SVG (см. `js/icons.js`) в стиле **«Бумажный НИИ»**: светлая бумага `#f2ead8` и панель `#faf5e6`, чернила `#2b2620` (вторичные `#6b5f4d`), сигнальный красный `#b3402a`, чертёжный синий `#2f5d8a`, зелёный «ПРИНЯТО» `#3e7a4e`, маркер-жёлтый `#e8b23a` (только как текстовыделитель, не свечение). Это лабораторный журнал советского НИИ: миллиметровка, чернильные чертежи, штампы, перфокарты. Этот файл нужен, если вы хотите заменить векторные глифы на растровый арт в том же стиле или подготовить обложку/иконку/скриншоты для страницы игры в Яндекс Играх.
+Игра работает на инлайн-SVG (см. `js/icons.js`) в стиле **«Candy Tech Arcade»** — солнечная яркая лаборатория-игрушка: сочные цвета, толстые ink-обводки 3 px, скруглённые формы, наклейки и пружинящие анимации. Небо `#4cc9f0 → #a8e6cf` с мягкими холмами, карточки `#fffdf7`, ink `#1b1f3b` (вторичный `#5a6180`), акценты: coral `#ff4d6d`, amber `#ffb703`, cobalt `#2b59ff`, lime `#7bd932`, magenta `#ff4fa3`, teal `#12b5a5`. Этот файл нужен, если вы хотите заменить векторные глифы на растровый арт в том же стиле или подготовить обложку/иконку/скриншоты для страницы игры в Яндекс Играх.
 
 ## Единый стиль
 
 **Style suffix** (добавляйте в конец каждого промпта):
 
 ```text
-2D flat vector game asset, paper research institute style, vintage soviet lab journal aesthetic, light cream paper #f2ead8, dark ink #2b2620 outlines 2px, signal red #b3402a, blueprint blue #2f5d8a, stamp green #3e7a4e, marker yellow #e8b23a, flat fills, 45-degree ink hatching, hard offset shadow, stencil stamp details, subtle paper grain, centered composition, no text, no watermark, game UI icon style, crisp edges, 4k
+2D flat vector game asset, bright candy tech arcade style, cheerful toy laboratory, thick dark ink #1b1f3b outlines 3px, saturated coral #ff4d6d amber #ffb703 cobalt #2b59ff lime #7bd932 magenta #ff4fa3 teal #12b5a5 fills, white sticker highlight dot, rounded corners, hard offset shadow rgba(27,31,59,0.22) no blur, clean bold silhouette readable at 20px, centered composition, no text, no watermark, game UI icon style, crisp edges, 4k
 ```
 
-**Negative prompt** (для SD/SDXL; в MJ используйте `--no text, watermark, letters, blurry, photorealistic, 3d render, neon, glow, glass, cyberpunk, glossy, gradient, dark background, purple, cyan, extra objects, cropped, frame, logo`):
+**Negative prompt** (для SD/SDXL; в MJ используйте `--no text, watermark, letters, blurry, photorealistic, 3d render, neon, glow, glass, thin lines, dark background, gradient`):
 
 ```text
-text, letters, watermark, signature, logo, photorealistic, 3D render, blurry, glow, neon, gradient, glassmorphism, glass, translucent panels, dark background, black background, cyberpunk, glossy plastic, purple, magenta, cyan, human face, hands, extra limbs, ugly, deformed, multiple objects, cropped, cut off, busy background
+text, letters, watermark, signature, logo, photorealistic, 3D render, blurry, glow, neon, glassmorphism, translucent panels, dark background, black background, cyberpunk, thin hairline strokes, paper texture, grunge, stamps, perforation, gradient text, human face, hands, extra limbs, ugly, deformed, multiple objects, cropped, cut off, busy background
 ```
 
 **Параметры Midjourney v6:** `--ar 1:1 --style raw --stylize 150 --v 6` (для фонов и обложки `--ar` меняется). Для SDXL: `steps 30, CFG 6.5, sampler DPM++ 2M Karras, 1024×1024`, затем апскейл до 512×512 (иконки) или 1024×1024 (крупные ассеты).
@@ -28,50 +28,50 @@ text, letters, watermark, signature, logo, photorealistic, 3D render, blurry, gl
 
 | Тир | Предмет | Промпт |
 |---|---|---|
-| 1 | Бит | `small ink-drawn data bit cube with binary marks, flat paper cutout look, dark ink outline, single 45-degree hatch tone, 2D flat vector game asset, paper research institute style, centered` |
-| 2 | Транзистор | `stylized transistor component with three legs and a tiny paper label tag, dark ink outline 2px, flat fills with 45-degree hatch, 2D flat vector game asset, paper research institute style, centered` |
-| 3 | Логический вентиль | `logic gate module shaped like an abstract AND symbol, ink schematic lines, flat paper face with blue hatch accent, 2D flat vector game asset, paper research institute style, centered` |
-| 4 | Микросхема | `microchip with pins and stencil-stamped core mark, dark ink outline, flat colours with blueprint blue and paper cream, 2D flat vector game asset, paper research institute style, centered` |
-| 5 | Процессор | `CPU processor with heat sink fins, dark ink outline, blueprint blue hatching and paper panel, stencil-stamp details, 2D flat vector game asset, paper research institute style, centered` |
-| 6 | Нейрон | `stylized neuron cell like a vintage anatomy chart, dark ink outline, flat paper fill with blueprint blue nucleus and 45-degree hatch, 2D flat vector game asset, paper research institute style, centered` |
-| 7 | Нейросеть | `neural network of connected nodes and ink wires, blueprint blue nodes on paper background, flat fills with hatching, 2D flat vector game asset, paper research institute style, centered` |
-| 8 | Языковая модель | `vintage phonograph horn combined with index cards, dark ink outline, flat paper and blueprint blue details, 2D flat vector game asset, paper research institute style, centered` |
-| 9 | Мультимодальный ИИ | `stencil-stamped round device with a small eye, sound wave and picture card orbiting, dark ink outline, flat colours plus blueprint blue hatch, 2D flat vector game asset, paper research institute style, centered` |
-| 10 | Автономный агент | `small wind-up robot assistant holding a blueprint map, dark ink outline, flat paper fill with blueprint blue hatching and a stamp red accent, 2D flat vector game asset, paper research institute style, centered` |
-| 11 | Сверхразум | `large ink-drawn mechanical brain with orbiting rings and paper tape, signal red accents, flat fills with 45-degree hatch, 2D flat vector game asset, paper research institute style, centered` |
-| 12 | Сингулярность | `double round stencil stamp emblem enclosing a spiral singularity, signal red stamp ink on cream paper, flat fills, 45-degree hatching, 2D flat vector game asset, paper research institute style, centered` |
+| 1 | Бит | `tiny cheerful candy-like data cube with two button eyes, thick ink outline, coral and amber fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
+| 2 | Транзистор | `chunky toy transistor with three rounded legs and a smiling face, thick ink outline, cobalt and amber candy fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
+| 3 | Логический вентиль | `plump rounded logic gate module shaped like a smiling candy chip with two input pins, thick ink outline, teal and lime fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
+| 4 | Микросхема | `chubby microchip with rounded pins and a cheerful face, thick ink outline, cobalt and amber fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
+| 5 | Процессор | `bubbly toy CPU processor with rounded fin heatsink and happy eyes, thick ink outline, coral and amber fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
+| 6 | Нейрон | `friendly cartoon neuron cell with round nucleus and bouncy dendrites, thick ink outline, magenta and amber fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
+| 7 | Нейросеть | `cheerful neural network cloud of connected round nodes with glowing-free candy colors, thick ink outline, cobalt and magenta fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
+| 8 | Языковая модель | `playful toy speech device with rounded horn and chunky cards, thick ink outline, teal and coral fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
+| 9 | Мультимодальный ИИ | `happy round robot face with one big eye, sound wave and picture card toys orbiting, thick ink outline, lime and magenta fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
+| 10 | Автономный агент | `bouncy wind-up robot assistant holding a small map, thick ink outline, cobalt and amber fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
+| 11 | Сверхразум | `big bubbly mechanical brain with orbiting candy rings and a crown, thick ink outline, magenta and amber fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
+| 12 | Сингулярность | `radiant cheerful swirl singularity emblem with rounded rays and a star core, thick ink outline, magenta and amber fills, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered` |
 
 ---
 
 ## 2. Дата-центр (генератор)
 
-- **Базовая иконка (256×256):** `instrument rack cabinet labeled data centre, flat ink outline, rivets in corners, punch-card slot, paper panel with blueprint blue hatch, stencil labels, 2D flat vector game asset, paper research institute style, centered --ar 1:1`
-- **Апгрейды (опционально, 5 уровней):** добавьте в конец `level 2: extra paper tape reel`, `level 3: gauge dials and ink tick marks`, `level 4: blueprint blue core window`, `level 5: full rack with stencil stamps and punch-card stack`.
+- **Базовая иконка (256×256):** `cute rounded toy chip with a bold plus sign and a sparkle, thick ink outline, cobalt body with amber spark, white highlight dot, 2D flat vector game asset, Candy Tech Arcade style, centered --ar 1:1`
+- **Апгрейды (опционально, 5 уровней):** добавьте в конец `level 2: extra antenna`, `level 3: little dial gauge`, `level 4: glowing-free energy core window`, `level 5: crowned chip with tiny stars`.
 
 ## 3. ИИ-мозг (иконка HUD 128×128)
 
 ```text
-ink-drawn mechanical AI brain with schematic circuit traces and paper tag, signal red accent, flat paper fill with 45-degree blueprint blue hatch, dark ink outline 2px, compact HUD icon, 2D flat vector game asset, paper research institute style, centered --ar 1:1
+happy cartoon AI brain with a bold upward arrow inside, thick ink outline, magenta fill with amber arrow and white highlight dot, compact HUD icon, 2D flat vector game asset, Candy Tech Arcade style, centered --ar 1:1
 ```
 
 ## 4. Фоны
 
-- **Портретный фон (поле и панели), 1080×1920:** `light cream graph paper background #f2ead8, subtle millimeter grid, faint hand-drawn ink sketches of circles, formulas and arrows at the edges, low contrast, empty center space for game board, vintage research journal page, flat vector illustration, subtle paper grain, no characters, no text --ar 9:16`
-- **Ландшафтный фон (десктоп), 1920×1080:** `light cream graph paper background #f2ead8, subtle millimeter grid, faint hand-drawn ink sketches of compasses, arrows and formulas along edges, low contrast, empty center for game board, vintage research journal page, flat vector illustration, subtle paper grain, no characters, no text --ar 16:9`
+- **Портретный фон (поле и панели), 1080×1920:** `bright vertical sky gradient from #4cc9f0 to #a8e6cf, soft rounded rolling hills at the bottom in mint and lime, a few tiny floating bubbles and fluffy clouds at low opacity, empty center space for game board, flat vector illustration, Candy Tech Arcade style, no characters, no text --ar 9:16`
+- **Ландшафтный фон (десктоп), 1920×1080:** `bright vertical sky gradient from #4cc9f0 to #a8e6cf, soft rounded rolling hills along the bottom edge, tiny floating bubbles and clouds near edges at low opacity, empty center for game board, flat vector illustration, Candy Tech Arcade style, no characters, no text --ar 16:9`
 
 ## 5. UI-кит
 
-- **Панель:** `flat cream paper game UI panel #faf5e6, 2px dark ink border, tiny sharp corners, hard offset shadow 3px, subtle paper grain, rivet optional, 2D flat vector game UI asset, no text --ar 3:4`
-- **Кнопка-штамп:** `flat rubber-stamp game button, uppercase stencil look, dark ink border 2px, hard offset shadow 3px, signal red or blueprint blue or marker yellow fill, no text --ar 3:1`
-- **Рамка поля:** `graph paper game board frame with 2px ink border, punch-card perforation edge, corner rivets, flat vector game UI asset, no text --ar 5:7`
-- **Частицы:** `set of small paper scraps, punched confetti and round ink stamp impressions in red, blue and yellow on transparent background, 2D flat vector game asset`
+- **Панель:** `chunky rounded game UI card #fffdf7, thick dark ink #1b1f3b border 3px, corner radius 18px, hard offset shadow 0 5px 0 rgba(27,31,59,0.22) no blur, 2D flat vector game UI asset, Candy Tech Arcade style, no text --ar 3:4`
+- **Кнопка:** `squishy candy arcade button with thick dark ink border 3px, rounded corners, hard offset shadow 5px below, coral or amber or cobalt or lime or magenta fill, white highlight dot, 2D flat vector game UI asset, no text --ar 3:1`
+- **Рамка поля:** `rounded sunny game board frame #fffdf7 with thick dark ink border 3px, soft rounded cells with pastel inner borders, no blur, 2D flat vector game UI asset, no text --ar 5:7`
+- **Частицы:** `set of round bouncy confetti pieces, candy dots, little stars and coins in coral amber cobalt lime magenta teal on transparent background, 2D flat vector game asset, Candy Tech Arcade style`
 
 ## 6. Обложка и иконка для каталога Яндекс Игр
 
-- **Обложка 800×470:** `key art for merge puzzle game Neuro Evolution, paper research institute style, open soviet laboratory journal on light cream graph paper #f2ead8, hand-drawn ink evolution chain from small data bit through transistor, microchip, neural network to a double red round stamp singularity, ink #2b2620, signal red #b3402a, blueprint blue #2f5d8a, stamp green #3e7a4e, marker yellow #e8b23a flat accents, 2D flat vector illustration, bold ink outlines, subtle paper grain, dynamic composition, no neon, no glow, no glass, no text, no logo --ar 800:470 --style raw --v 6`
-- **Иконка 512×512:** `app icon for merge puzzle game Neuro Evolution, ink-drawn mechanical AI brain stamped on a square cream paper card #faf5e6 with 2px dark ink border and hard offset shadow, small red round stamp singularity mark, paper research institute style, 2D flat vector game icon, no neon, no glow, no glass, bold outlines, centered, no text --ar 1:1 --style raw --v 6`
+- **Обложка 800×470:** `key art for merge puzzle game Neuro Evolution, Candy Tech Arcade style, sunny toy laboratory under a bright sky gradient #4cc9f0 to #a8e6cf with soft green hills, a smiling round robot mascot Bitik waving next to a glossy toy evolution chain from a tiny data cube to a big cheerful brain and swirling singularity, thick dark ink #1b1f3b outlines 3px, coral #ff4d6d amber #ffb703 cobalt #2b59ff lime #7bd932 magenta #ff4fa3 accents, white sticker highlights, hard offset shadows, 2D flat vector illustration, dynamic composition, no neon, no glow, no glass, no text, no logo --ar 800:470 --style raw --v 6`
+- **Иконка 512×512:** `app icon for merge puzzle game Neuro Evolution, happy round robot mascot Bitik in Candy Tech Arcade style, thick dark ink #1b1f3b outlines 3px, magenta and amber body, white highlight dot, bright sky blue #4cc9f0 background with soft cloud, hard offset shadow, 2D flat vector game icon, no neon, no glow, no glass, bold silhouette, centered, no text --ar 1:1 --style raw --v 6`
 
-> Для скриншотов используйте реальные кадры игры (десктоп 16:9 и мобильные 9:16), сделанные в актуальной палитре — светлая бумага, чернила, штампы; без неона, стекла, blur и тёмных фонов.
+> Для скриншотов используйте реальные кадры игры (десктоп 16:9 и мобильные 9:16), сделанные в актуальной палитре — солнечное небо, сочные candy-карточки, толстые ink-обводки; без неона, стекла, blur и тёмных фонов.
 
 ---
 
@@ -79,6 +79,6 @@ ink-drawn mechanical AI brain with schematic circuit traces and paper tag, signa
 
 1. Экспортируйте иконки в **WebP** (256×256, quality 85, alpha quality 90) или в один **атлас** `items.webp` 4×3 (1024×768) + JSON с координатами; для UI используйте SVG или 2× PNG/WebP.
 2. Замените вызовы `itemGlyph(tier)` в `js/ui.js` на `<img class="tile-img" src="assets/items/t{tier}.webp" alt="" loading="lazy">`; цвета рамок (`--c1/--c2`) остаются из `js/config.js`.
-3. Генератор и мозг — `generatorGlyph()` / `brainGlyph()` в `js/ui.js`, обложка и иконка — в настройках игры в Консоли разработчика (не в архиве).
+3. Генератор, мозг и маскот — `generatorGlyph()`, `brainGlyph()`, `mascotGlyph(stage)` в `js/ui.js`; обложка и иконка — в настройках игры в Консоли разработчика (не в архиве).
 4. Фоны подключайте через CSS `background-image` с `image-set()` и WebP; для портрета и ландшафта — разные файлы через `@media (orientation: ...)`.
 5. Проверьте суммарный вес ассетов (цель ≤ 1–2 МБ) и отсутствие внешних CDN-ссылок — все файлы должны лежать в архиве.

@@ -123,6 +123,22 @@ class AudioEngine {
       case 'pop':
         this.tone({ freq: 520, endFreq: 760, dur: 0.08, type: 'sine', gain: 0.4 });
         break;
+      case 'lucky':
+        [659.25, 880, 1174.7, 1568].forEach((f, i) =>
+          this.tone({ freq: f, dur: 0.2, type: 'triangle', gain: 0.5, delay: i * 0.06 }));
+        this.tone({ freq: 1318.5, dur: 0.4, type: 'sine', gain: 0.24, delay: 0.24 });
+        break;
+      case 'bonus':
+        [880, 1108.7, 1318.5].forEach((f, i) =>
+          this.tone({ freq: f, dur: 0.16, type: 'sine', gain: 0.44, delay: i * 0.055 }));
+        break;
+      case 'jingle':
+        [783.99, 1046.5, 1318.5].forEach((f, i) =>
+          this.tone({ freq: f, dur: 0.18, type: 'triangle', gain: 0.42, delay: i * 0.055 }));
+        break;
+      case 'language':
+        this.tone({ freq: 520, endFreq: 700, dur: 0.09, type: 'triangle', gain: 0.4 });
+        break;
       default:
         this.tone({ freq: 440, dur: 0.08, type: 'sine', gain: 0.3 });
     }

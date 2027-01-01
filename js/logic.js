@@ -10,6 +10,8 @@ import {
   orderReward, START_COINS, START_ENERGY, milestoneReward, ACHIEVEMENTS, ACHIEVEMENT_BY_ID,
   DAILY_REWARDS, DAILY_CYCLE_DAYS,
   PRESTIGE_MIN_BRAIN_LEVEL, PRESTIGE_LEVELS_PER_POINT, PRESTIGE_COIN_BONUS_PER_POINT,
+  LUCKY_EVERY, LUCKY_COIN_BONUS, LUCKY_ENERGY_BONUS, RETURN_THRESHOLD_MS,
+  MASCOT_STAGE_LEVELS, MASCOT_STAGES,
 } from './config.js';
 
 /** @typedef {{ uid: number, tier: number }} CellItem */
@@ -105,6 +107,100 @@ export function checkAchievements(state) {
     }
   }
   return unlocked;
+}
+
+/** Сколько открытых достижений игрок ещё не видел в альбоме (для бейджа и ленты NEW). */
+export function getUnseenAchievementsCount(state) {
+  const seen = new Set(Array.isArray(state && state.achSeen) ? state.achSeen : []);
+  return (state && Array.isArray(state.achievements) ? state.achievements : []).filter((id) => !seen.has(id)).length;
+}
+
+/** Помечает все текущие достижения просмотренными. Возвращает, сколько отмечено впервые. */
+export function markAchievementsSeen(state) {
+  if (!Array.isArray(state.achSeen)) state.achSeen = [];
+  const seen = new Set(state.achSeen);
+  let marked = 0;
+  for (const id of state.achievements || []) {
+    if (!seen.has(id) && ACHIEVEMENT_BY_ID[id]) {
+      seen.add(id);
+      state.achSeen.push(id);
+      marked++;
+    }
+  }
+  return marked;
+}
+
+/** Кольцо удачи: прогресс до следующего 10-го слияния и размер бонуса. */
+export function getLuckyStatus(state) {
+  const merges = Math.max(0, Math.floor(Number(state && state.stats && state.stats.merges) || 0));
+  const progress = merges % LUCKY_EVERY;
+  return {
+    every: LUCKY_EVERY,
+    merges,
+    progress,
+    remaining: LUCKY_EVERY - progress,
+    bonusCoins: LUCKY_COIN_BONUS,
+    bonusEnergy: LUCKY_ENERGY_BONUS,
+  };
+}
+
+/** Порог «Пока тебя не было»: не меньше 30 минут отсутствия. */
+export function shouldShowReturnSummary(awayMs) {
+  return isFiniteNum(awayMs) && awayMs >= RETURN_THRESHOLD_MS;
+}
+
+/** Компактная сводка возвращения: восстановленная энергия, готовые заказы, прогресс к цели. */
+export function getReturnSummary(state, awayMs, energyGained = 0) {
+  const away = isFiniteNum(awayMs) ? Math.max(0, awayMs) : 0;
+  return {
+    show: shouldShowReturnSummary(away),
+    awayMs: away,
+    energyGained: Math.max(0, Math.floor(Number(energyGained) || 0)),
+    energy: state.energy,
+    maxEnergy: getMaxEnergy(state),
+    readyOrders: getReadyOrdersCount(state),
+    brainLevel: state.brainLevel,
+    goal: nextGoal(state),
+  };
+}
+
+/** Стадия эволюции маскота «Битик» (1..5) по уровню ИИ-мозга. */
+export function getMascotStage(brainLevel) {
+  const lvl = Number(brainLevel) || 1;
+  let stage = 1;
+  for (let i = 0; i < MASCOT_STAGE_LEVELS.length; i++) {
+    if (lvl >= MASCOT_STAGE_LEVELS[i]) stage = i + 1;
+  }
+  return Math.min(MASCOT_STAGES, Math.max(1, stage));
+}
+
+/** Ближайшая незакрытая цель: достижение с минимальным остатком действий, затем следующая веха. */
+export function nextGoal(state) {
+  const unlocked = new Set(Array.isArray(state && state.achievements) ? state.achievements : []);
+  let best = null;
+  for (const a of ACHIEVEMENTS) {
+    if (unlocked.has(a.id)) continue;
+    const value = achievementValueRaw(state, a);
+    const remaining = Math.max(0, a.target - value);
+    if (!best || remaining < best.remaining) {
+      best = {
+        type: 'achievement',
+        id: a.id,
+        icon: a.icon,
+        metric: a.metric,
+        value,
+        progress: Math.min(a.target, Math.max(0, value)),
+        target: a.target,
+        remaining,
+      };
+    }
+  }
+  if (best) return best;
+  const maxTier = Math.max(1, Math.min(MAX_TIER, Number(state && state.maxTier) || 1));
+  if (maxTier < MAX_TIER) {
+    return { type: 'milestone', tier: maxTier + 1, value: 0, progress: 0, target: 1, remaining: 1 };
+  }
+  return { type: 'complete', value: 1, progress: 1, target: 1, remaining: 0 };
 }
 
 // ─── Ежедневная награда и серия ──────────────────────────────────────────────
@@ -241,6 +337,7 @@ export function prestigeReset(state, now, rng) {
   state.energy = getMaxEnergy(state);
   state.lastEnergyTs = now;
   state.orders = createOrders(state, rng, now);
+  state.lastSeenAt = now;
   state.updatedAt = now;
   return {
     ok: true,
@@ -431,6 +528,13 @@ export function tryMove(state, from, to, now) {
   const levelCoins = levels.reduce((s, l) => s + l.coins, 0);
 
   state.stats.merges++;
+  // Удачное слияние: каждое 10-е даёт бонус монетами и энергией.
+  let lucky = { triggered: false, coins: 0, energy: 0, remaining: getLuckyStatus(state).remaining };
+  if (state.stats.merges % LUCKY_EVERY === 0) {
+    earnCoins(state, LUCKY_COIN_BONUS);
+    const energyGained = addEnergy(state, LUCKY_ENERGY_BONUS, now);
+    lucky = { triggered: true, coins: LUCKY_COIN_BONUS, energy: energyGained, remaining: LUCKY_EVERY };
+  }
   if (newTier > state.maxTier) state.maxTier = newTier;
   state.runMaxTier = Math.max(state.runMaxTier || 1, newTier);
   const milestones = grantMilestones(state);
@@ -440,8 +544,8 @@ export function tryMove(state, from, to, now) {
 
   return {
     ok: true, action: 'merge', from, to, newTier, item: merged,
-    coins: coins + levelCoins, mergeCoins: coins, xp, levels, milestones, achievements,
-    src, dst,
+    coins: coins + levelCoins + lucky.coins, mergeCoins: coins, luckyCoins: lucky.coins, lucky,
+    xp, levels, milestones, achievements, src, dst,
   };
 }
 
@@ -518,6 +622,14 @@ export function canFulfillOrder(state, order) {
 /** Сколько предметов заказа уже есть (для прогресса). */
 export function orderProgress(state, order) {
   return Math.min(order.count, countTier(state, order.tier));
+}
+
+/** Сколько активных заказов готово к сдаче (для бейджа). */
+export function getReadyOrdersCount(state) {
+  if (!state || !Array.isArray(state.orders)) return 0;
+  let n = 0;
+  for (const o of state.orders) if (canFulfillOrder(state, o)) n++;
+  return n;
 }
 
 /**
@@ -635,9 +747,11 @@ export function createInitialState(now, rng) {
     },
     milestones: [],
     achievements: [],
+    achSeen: [],
     daily: { lastClaim: null, streak: 0 },
     prestige: { points: 0, runs: 0 },
     settings: { sound: true },
+    lastSeenAt: now,
     updatedAt: now,
   };
   state.orders = createOrders(state, rng, now);
@@ -671,9 +785,13 @@ export function sanitizeState(raw, now, rng) {
     },
     milestones: [],
     achievements: [],
+    achSeen: [],
     daily: { lastClaim: null, streak: 0 },
     prestige: { points: 0, runs: 0 },
     settings: { sound: true },
+    lastSeenAt: isFiniteNum(raw.lastSeenAt)
+      ? Math.max(0, Math.min(raw.lastSeenAt, now))
+      : (isFiniteNum(raw.updatedAt) ? Math.max(0, Math.min(raw.updatedAt, now)) : now),
     updatedAt: isFiniteNum(raw.updatedAt) ? raw.updatedAt : now,
   };
   const maxEnergy = getMaxEnergy(s);
@@ -771,6 +889,16 @@ export function sanitizeState(raw, now, rng) {
   } else {
     for (const a of ACHIEVEMENTS) {
       if (achievementValueRaw(s, a) >= a.target) s.achievements.push(a.id);
+    }
+  }
+  // Просмотренные достижения: только среди открытых; старым сейвам без поля
+  // считаем уже открытые достижения просмотренными, чтобы не показывать ложные NEW.
+  const rawSeen = Array.isArray(raw.achSeen) ? raw.achSeen : s.achievements;
+  const seenAch = new Set();
+  for (const id of rawSeen) {
+    if (typeof id === 'string' && s.achievements.includes(id) && ACHIEVEMENT_BY_ID[id] && !seenAch.has(id)) {
+      seenAch.add(id);
+      s.achSeen.push(id);
     }
   }
 

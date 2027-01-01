@@ -1,11 +1,33 @@
 /**
- * Визуальные эффекты «Бумажного НИИ» на одном полноэкранном canvas:
- * бумажные обрезки, оттиски штампов и всплывающие ярлыки-штампы.
- * Canvas перекрывает весь экран (pointer-events: none), масштабируется по devicePixelRatio.
+ * Визуальные эффекты «Candy Tech Arcade» на одном полноэкранном canvas:
+ * сочные частицы, кольца, конфетти, всплывающие ярлыки и монеты,
+ * летящие по дуге в счётчик HUD. Canvas перекрывает весь экран (pointer-events: none).
  */
-const INK = '#2b2620';
-const PAPER = '#faf5e6';
-const SCRAP_COLORS = [PAPER, '#e8b23a', '#b3402a', '#2f5d8a', '#2b2620', '#e6dcc5'];
+const INK = '#1b1f3b';
+const CREAM = '#fffdf7';
+const AMBER = '#ffb703';
+const CANDY_COLORS = ['#ff4d6d', '#ffb703', '#2b59ff', '#7bd932', '#ff4fa3', '#12b5a5', '#fffdf7'];
+
+function starPath(c, r) {
+  c.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (Math.PI / 4) * i - Math.PI / 2;
+    const rr = i % 2 === 0 ? r : r * 0.42;
+    const x = Math.cos(a) * rr;
+    const y = Math.sin(a) * rr;
+    if (i === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  }
+  c.closePath();
+}
+
+function quadAt(p, t) {
+  const u = 1 - t;
+  return {
+    x: u * u * p.sx + 2 * u * t * p.cx + t * t * p.tx,
+    y: u * u * p.sy + 2 * u * t * p.cy + t * t * p.ty,
+  };
+}
 
 class FxLayer {
   constructor() {
@@ -62,7 +84,7 @@ class FxLayer {
     this.paused = !!paused;
     if (!this.paused) {
       this.last = performance.now();
-      if (!this.running) this._loop(this.last);
+      if (!this.running && (this.parts.length || this.texts.length)) this._loop(this.last);
     }
   }
 
@@ -84,9 +106,6 @@ class FxLayer {
       this.raf = requestAnimationFrame((tt) => this._loop(tt));
     } else {
       this.running = false;
-      if (this.paused && (this.parts.length > 0 || this.texts.length > 0)) {
-        // поставлено на паузу — продолжим после setPaused(false)
-      }
     }
   }
 
@@ -94,6 +113,11 @@ class FxLayer {
     const parts = this.parts;
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i];
+      if (p.arc) {
+        p.t = (p.t || 0) + dt / p.dur;
+        if (p.t >= 1) { parts.splice(i, 1); continue; }
+        continue;
+      }
       p.life -= dt;
       if (p.life <= 0) { parts.splice(i, 1); continue; }
       p.vy += (p.gravity ?? 520) * dt;
@@ -118,55 +142,65 @@ class FxLayer {
     if (!c) return;
     c.clearRect(0, 0, this.w, this.h);
     for (const p of this.parts) {
+      if (p.arc) {
+        const pos = quadAt(p, p.t || 0);
+        const pop = Math.min(1, (p.t || 0) * 5) * Math.min(1, (1 - (p.t || 0)) * 6);
+        const r = Math.max(1, p.size * (0.5 + 0.5 * pop));
+        c.save();
+        c.translate(pos.x, pos.y);
+        c.rotate((p.t || 0) * 9);
+        c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2);
+        c.fillStyle = AMBER; c.fill();
+        c.lineWidth = 2.2; c.strokeStyle = INK; c.stroke();
+        c.beginPath(); c.arc(0, 0, r * 0.48, 0, Math.PI * 2);
+        c.fillStyle = CREAM; c.fill();
+        c.beginPath(); c.arc(-r * 0.32, -r * 0.34, r * 0.18, 0, Math.PI * 2);
+        c.fillStyle = '#ffffff'; c.fill();
+        c.restore();
+        continue;
+      }
       const maxLife = p.maxLife || p.life || 1;
       const k = Math.min(1, Math.max(0, p.life / maxLife));
       const alpha = Math.min(1, p.life / (p.fade ?? 0.35));
       c.save();
       c.globalAlpha = alpha;
-      if (p.shape === 'rect' || p.shape === 'paper') {
+      if (p.shape === 'ring') {
+        c.translate(p.x, p.y);
+        const grow = 1.35 - 0.55 * k;
+        const r = Math.max(4, p.size * grow);
+        c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2);
+        c.strokeStyle = INK; c.lineWidth = p.size * 0.24 + 3; c.stroke();
+        c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2);
+        c.strokeStyle = p.color || AMBER; c.lineWidth = p.size * 0.24; c.stroke();
+      } else if (p.shape === 'rect') {
         c.translate(p.x, p.y);
         c.rotate(p.rot || 0);
         const w = p.size;
-        const h = p.size * (p.aspect || 0.55);
-        c.fillStyle = p.color;
-        c.fillRect(-w / 2, -h / 2, w, h);
-        c.lineWidth = 1.2;
-        c.strokeStyle = INK;
-        c.strokeRect(-w / 2, -h / 2, w, h);
-        // Чернильная строка на бумажной обрезке
-        if (p.ruled && w > 9) {
-          c.beginPath();
-          c.moveTo(-w / 2 + 2, 0);
-          c.lineTo(w / 2 - 2, 0);
-          c.lineWidth = 1;
-          c.stroke();
-        }
-      } else if (p.shape === 'ring' || p.shape === 'stamp') {
-        c.translate(p.x, p.y);
-        c.rotate((p.rot || 0) * 0.4);
-        const grow = 1.4 - 0.7 * k;
-        const r = Math.max(4, p.size * grow * (p.shape === 'stamp' ? 0.55 : 0.8));
-        c.strokeStyle = p.color || INK;
-        c.lineWidth = 2.4;
-        c.beginPath();
-        c.arc(0, 0, r, 0, Math.PI * 2);
-        c.stroke();
-        c.lineWidth = 1.2;
-        c.setLineDash([3, 3]);
-        c.beginPath();
-        c.arc(0, 0, Math.max(2, r * 0.74), 0, Math.PI * 2);
-        c.stroke();
-        c.setLineDash([]);
-        c.beginPath();
-        c.moveTo(-r, 0); c.lineTo(r, 0);
-        c.moveTo(0, -r); c.lineTo(0, r);
-        c.lineWidth = 1.1;
-        c.stroke();
-      } else {
+        const h = p.size * (p.aspect || 0.62);
+        const r = Math.min(w, h) * 0.32;
         c.fillStyle = p.color;
         c.beginPath();
-        c.arc(p.x, p.y, p.size * (p.shrink ? Math.min(1, p.life / 0.3) : 1), 0, Math.PI * 2);
+        c.roundRect(-w / 2, -h / 2, w, h, r);
         c.fill();
+        c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke();
+      } else if (p.shape === 'spark') {
+        c.translate(p.x, p.y);
+        c.rotate((p.rot || 0) * 0.5);
+        const r = p.size * (p.shrink ? Math.min(1, p.life / 0.3) : 1);
+        starPath(c, r);
+        c.fillStyle = p.color; c.fill();
+        c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke();
+      } else {
+        const r = p.size * (p.shrink ? Math.min(1, p.life / 0.3) : 1);
+        c.fillStyle = p.color;
+        c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.fill();
+        if (p.outline !== false) {
+          c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke();
+        }
+        if (p.glint) {
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(p.x - r * 0.32, p.y - r * 0.34, r * 0.24, 0, Math.PI * 2); c.fill();
+        }
       }
       c.restore();
     }
@@ -176,7 +210,7 @@ class FxLayer {
       const size = tx.size || 20;
       c.save();
       c.globalAlpha = Math.min(1, k);
-      c.font = `600 ${size}px "IBM Plex Mono", "Courier New", monospace`;
+      c.font = `900 ${size}px "Nunito", "Arial Rounded MT Bold", sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       const w = c.measureText(tx.text).width;
@@ -184,15 +218,14 @@ class FxLayer {
       const bh = size * 1.45;
       const dy = tx.y + (1 - k) * -8;
       c.translate(tx.x, dy);
-      c.rotate(-0.025);
-      // Жёсткая офсетная тень
-      c.fillStyle = INK;
-      c.fillRect(-bw / 2 + 3, -bh / 2 + 3, bw, bh);
-      c.fillStyle = PAPER;
-      c.fillRect(-bw / 2, -bh / 2, bw, bh);
-      c.lineWidth = 2;
+      c.rotate(-0.03);
+      c.fillStyle = 'rgba(27,31,59,.22)';
+      c.beginPath(); c.roundRect(-bw / 2, -bh / 2 + 4, bw, bh, bh / 2); c.fill();
+      c.fillStyle = CREAM;
+      c.beginPath(); c.roundRect(-bw / 2, -bh / 2, bw, bh, bh / 2); c.fill();
+      c.lineWidth = 2.5;
       c.strokeStyle = INK;
-      c.strokeRect(-bw / 2, -bh / 2, bw, bh);
+      c.stroke();
       c.fillStyle = tx.color || INK;
       c.fillText(tx.text, 0, size * 0.06);
       c.restore();
@@ -200,70 +233,69 @@ class FxLayer {
     c.globalAlpha = 1;
   }
 
-  /** Взрыв бумажных обрезков из точки (координаты окна). */
+  /** Взрыв сочных частиц из точки (координаты окна). */
   burst(x, y, opts = {}) {
     if (this.reduced) return;
     const count = opts.count ?? 12;
-    const colors = opts.colors || SCRAP_COLORS;
-    const speed = opts.speed ?? 170;
+    const colors = opts.colors || CANDY_COLORS;
+    const speed = opts.speed ?? 190;
     const life = opts.life ?? 0.55;
-    const shape = opts.shape || 'paper';
+    const shape = opts.shape || 'dot';
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const v = speed * (0.35 + Math.random() * 0.85);
+      const v = speed * (0.32 + Math.random() * 0.88);
       this.parts.push({
         x, y,
         vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v - (opts.up ?? 70),
-        gravity: opts.gravity ?? 420,
+        vy: Math.sin(a) * v - (opts.up ?? 80),
+        gravity: opts.gravity ?? 480,
         drag: opts.drag ?? 1.4,
         life: life * (0.65 + Math.random() * 0.6),
         maxLife: life,
-        size: (opts.size ?? 5) * (0.55 + Math.random() * 0.9),
+        size: (opts.size ?? 5.5) * (0.55 + Math.random() * 0.9),
         color: colors[Math.floor(Math.random() * colors.length)],
         shape,
         aspect: 0.55,
-        ruled: Math.random() < 0.3,
         rot: Math.random() * Math.PI,
         vr: (Math.random() - 0.5) * 12,
         shrink: opts.shrink ?? true,
+        glint: opts.glint ?? (i % 3 === 0),
       });
       if (this.parts.length > 420) this.parts.shift();
     }
     this._schedule();
   }
 
-  /** Оттиск круглого штампа (например, при слиянии). */
-  ring(x, y, color = INK, size = 34) {
+  /** Сочное кольцо (при слиянии, покупке, удачном слиянии). */
+  ring(x, y, color = AMBER, size = 34) {
     if (this.reduced) return;
     this.parts.push({
       x, y, vx: 0, vy: 0, gravity: 0, drag: 0, life: 0.42, maxLife: 0.42,
-      size, color, shape: 'ring', rot: Math.random() * Math.PI,
+      size, color, shape: 'ring', rot: 0,
     });
     this._schedule();
   }
 
-  /** Конфетти: бумажные обрезки и оттиски штампов в палитре «Бумажного НИИ». */
+  /** Конфетти в палитре Candy Tech. */
   confetti(count = 70) {
     if (this.reduced) return;
-    const colors = SCRAP_COLORS;
+    const colors = CANDY_COLORS;
     for (let i = 0; i < count; i++) {
-      const stamp = i % 7 === 0;
+      const star = i % 6 === 0;
       this.parts.push({
         x: Math.random() * this.w,
         y: -20 - Math.random() * this.h * 0.25,
-        vx: (Math.random() - 0.5) * 140,
-        vy: 80 + Math.random() * 160,
-        gravity: 170,
+        vx: (Math.random() - 0.5) * 150,
+        vy: 90 + Math.random() * 170,
+        gravity: 190,
         drag: 0.3,
         life: 2.2 + Math.random() * 0.9,
         maxLife: 3,
         fade: 0.7,
-        size: stamp ? 11 + Math.random() * 6 : 7 + Math.random() * 7,
+        size: star ? 9 + Math.random() * 5 : 7 + Math.random() * 8,
         aspect: 0.5 + Math.random() * 0.25,
-        ruled: Math.random() < 0.35,
-        color: stamp ? ['#b3402a', '#2f5d8a', '#2b2620'][i % 3] : colors[Math.floor(Math.random() * colors.length)],
-        shape: stamp ? 'stamp' : 'rect',
+        color: colors[Math.floor(Math.random() * colors.length)],
+        shape: star ? 'spark' : 'rect',
         rot: Math.random() * Math.PI,
         vr: (Math.random() - 0.5) * 9,
       });
@@ -272,17 +304,56 @@ class FxLayer {
     this._schedule();
   }
 
-  /** Всплывающий ярлык-штамп (координаты окна). */
+  /** Всплывающий ярлык-пилюля (координаты окна). */
   floatText(x, y, text, opts = {}) {
     if (this.reduced) return;
     this.texts.push({
       x, y, text,
-      vy: opts.vy ?? -52,
+      vy: opts.vy ?? -56,
       life: opts.life ?? 0.95,
       size: opts.size ?? 18,
       color: opts.color || INK,
     });
     if (this.texts.length > 24) this.texts.shift();
+    this._schedule();
+  }
+
+  /**
+   * Монеты летят по дуге из точки (x, y) к элементу HUD (например, счётчику монет).
+   * opts.to — DOM-элемент или {x, y}; opts.count — количество монет.
+   */
+  coinArc(x, y, opts = {}) {
+    if (this.reduced) return;
+    let tx = this.w / 2;
+    let ty = 24;
+    if (opts.to) {
+      if (typeof opts.to.getBoundingClientRect === 'function') {
+        const r = opts.to.getBoundingClientRect();
+        tx = r.left + r.width / 2;
+        ty = r.top + r.height / 2;
+      } else if (Number.isFinite(opts.to.x) && Number.isFinite(opts.to.y)) {
+        tx = opts.to.x;
+        ty = opts.to.y;
+      }
+    }
+    const count = Math.max(1, Math.min(12, opts.count ?? 5));
+    const size = opts.size ?? 9;
+    for (let i = 0; i < count; i++) {
+      const sx = x + (Math.random() - 0.5) * 22;
+      const sy = y + (Math.random() - 0.5) * 16;
+      const lift = 50 + Math.random() * 70 - Math.min(30, i * 5);
+      const dur = (opts.life ?? 0.62) * (0.82 + Math.random() * 0.36) + i * 0.035;
+      this.parts.push({
+        shape: 'coin',
+        arc: true,
+        sx, sy, tx, ty,
+        cx: (sx + tx) / 2 + (Math.random() - 0.5) * 56,
+        cy: Math.min(sy, ty) - lift,
+        t: 0, dur,
+        size: size * (0.85 + Math.random() * 0.3),
+      });
+      if (this.parts.length > 420) this.parts.shift();
+    }
     this._schedule();
   }
 

@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#f2ead8">
+  <meta name="theme-color" content="#4cc9f0">
   <meta name="description" content="НейроЭволюция — казуальная merge-игра: сливай технологии, прокачивай ИИ-мозг и создай Сингулярность!">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>НейроЭволюция — merge-игра об эволюции ИИ</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23f2ead8'/%3E%3Crect x='5' y='5' width='54' height='54' fill='%23faf5e6' stroke='%232b2620' stroke-width='4'/%3E%3Cpath d='M19 45V19h6l14 17V19h6v26h-6L25 28v17z' fill='%232b2620'/%3E%3Crect x='11' y='49' width='42' height='5' fill='%23b3402a'/%3E%3C/svg%3E">
-  <link rel="preload" href="assets/fonts/russo-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/plex-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234cc9f0'/%3E%3Crect x='12' y='12' width='40' height='44' rx='10' fill='%232b59ff' stroke='%231b1f3b' stroke-width='4'/%3E%3Cpath d='M32 24v20M22 34h20' stroke='%23ffb703' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='21' cy='21' r='3.5' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/nunito-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/overlays.css">
   <link rel="stylesheet" href="css/modals.css">
@@ -24,11 +24,10 @@
   <script src="/sdk.js"></script>
 </head>
 <body>
-  <!-- Декоративный фон: бумага, миллиметровка, чертёжные наброски, зерно -->
+  <!-- Фон «конфетное небо»: градиент неба, мягкие холмы и медленный дрейф пузырьков -->
   <div class="bg" aria-hidden="true">
-    <div class="bg-graph"></div>
-    <canvas id="bgCanvas" class="bg-sketches"></canvas>
-    <div class="bg-grain"></div>
+    <canvas id="bgCanvas" class="bg-sky"></canvas>
+    <div class="bg-hills"></div>
   </div>
 
   <canvas id="fx" aria-hidden="true"></canvas>
@@ -37,10 +36,10 @@
   <div id="boot" class="boot">
     <div class="boot-logo">
       <svg viewBox="0 0 64 64" aria-hidden="true">
-        <rect x="4" y="4" width="56" height="56" fill="#faf5e6" stroke="#2b2620" stroke-width="3"/>
-        <rect x="9" y="9" width="46" height="46" fill="none" stroke="#2b2620" stroke-width="1" stroke-dasharray="3 2"/>
-        <path d="M20 45V19h6l12 16V19h6v26h-6L26 29v16z" fill="#2b2620"/>
-        <rect x="14" y="48" width="36" height="4" fill="#b3402a"/>
+        <rect x="4" y="4" width="56" height="56" rx="16" fill="#2b59ff" stroke="#1b1f3b" stroke-width="4"/>
+        <path d="M32 18v28M18 32h28" fill="none" stroke="#ffb703" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="19" cy="19" r="4" fill="#ffffff"/>
+        <path d="M47 12l2.2 5.3L54.5 19.5l-5.3 2.2L47 27l-2.2-5.3L39.5 19.5l5.3-2.2z" fill="#ff4d6d" stroke="#1b1f3b" stroke-width="2.4" stroke-linejoin="round"/>
       </svg>
     </div>
     <div class="boot-title">НейроЭволюция</div>
@@ -54,34 +53,67 @@
     <header class="hud">
       <div class="hud-brand">
         <span class="brand-mark" id="brandMark" aria-hidden="true"></span>
-        <span class="brand-name">НейроЭволюция</span>
+        <span class="brand-name" id="brandName">НейроЭволюция</span>
       </div>
 
       <div class="hud-stats">
         <button class="pill pill-coins" id="pillCoins" title="Монеты" type="button">
           <span class="pill-ico" id="icoCoins"></span>
-          <span class="pill-val mono" id="coinsVal">0</span>
+          <span class="pill-val" id="coinsVal">0</span>
         </button>
         <button class="pill pill-energy" id="pillEnergy" title="Энергия" type="button">
           <span class="pill-ico" id="icoEnergy"></span>
           <span class="energy-cells" id="energyCells" aria-hidden="true"></span>
-          <span class="pill-val mono" id="energyVal">30/30</span>
-          <span class="pill-sub mono" id="energyTimer"></span>
+          <span class="pill-val" id="energyVal">30/30</span>
+          <span class="pill-sub" id="energyTimer"></span>
         </button>
         <button class="pill pill-brain" id="pillBrain" type="button" title="ИИ-мозг / Древо эволюции" aria-label="ИИ-мозг">
           <span class="pill-ico" id="icoBrain"></span>
-          <span class="pill-val"><span class="pill-lvl-label" id="brainLvlLabel">Ур.</span> <b class="mono" id="brainLvlVal">1</b></span>
+          <span class="pill-val"><span class="pill-lvl-label" id="brainLvlLabel">Ур.</span> <b id="brainLvlVal">1</b></span>
         </button>
       </div>
 
       <div class="hud-actions">
-        <button class="icon-btn" id="btnRating" type="button" aria-label="Рейтинг игроков" title="Рейтинг игроков"><span id="icoRating"></span></button>
-        <button class="icon-btn" id="btnHelp" type="button" aria-label="Как играть" title="Как играть"><span id="icoHelp"></span></button>
-        <button class="icon-btn" id="btnSound" type="button" aria-label="Звук" title="Звук"><span id="icoSound"></span></button>
+        <button class="icon-btn hud-btn-labeled" id="btnRating" type="button" aria-label="Рейтинг игроков" title="Рейтинг игроков">
+          <span class="icon-btn-ico" id="icoRating"></span><span class="hud-btn-label" id="lblRating">Рейтинг</span>
+        </button>
+        <button class="icon-btn hud-btn-labeled" id="btnHelp" type="button" aria-label="Как играть" title="Как играть">
+          <span class="icon-btn-ico" id="icoHelp"></span><span class="hud-btn-label" id="lblHelp">Помощь</span>
+        </button>
+        <button class="icon-btn" id="btnSound" type="button" aria-label="Звук" title="Звук">
+          <span class="icon-btn-ico" id="icoSound"></span>
+        </button>
+        <button class="icon-btn lang-btn" id="btnLang" type="button" aria-label="Сменить язык" title="Сменить язык">
+          <span class="icon-btn-ico" id="icoLang"></span><span class="lang-label" id="langLabel">RU</span>
+        </button>
       </div>
+
+      <button class="mascot" id="mascot" type="button" data-mood="idle" aria-label="Маскот Битик" title="Битик">
+        <span class="mascot-svg-wrap" id="mascotSvg"></span>
+      </button>
     </header>
 
+    <div class="topline" id="topline">
+      <div class="goal-bar" id="goalBar" role="status" aria-live="off">
+        <span class="goal-ico" id="goalIco" aria-hidden="true"></span>
+        <div class="goal-body">
+          <div class="goal-head">
+            <span class="goal-label" id="goalLabel">Следующая цель</span>
+            <span class="goal-text" id="goalText"></span>
+          </div>
+          <div class="goal-prog"><i id="goalFill" style="width:0%"></i></div>
+        </div>
+        <span class="goal-left" id="goalLeft"></span>
+      </div>
+
+      <div class="lucky-ring" id="luckyRing" style="--p:0" role="img" aria-label="Удача">
+        <span class="lucky-ring-in"><b id="luckyNum">10</b></span>
+      </div>
+      <span class="lucky-pill" id="luckyText"></span>
+    </div>
+
     <main class="stage" id="stage">
+      <div class="mascot-bubble" id="mascotBubble" hidden></div>
       <div class="board-frame" id="boardFrame">
         <div class="board" id="board" role="application" aria-label="Игровое поле 5 на 7"></div>
         <div class="board-shake" id="boardShake"></div>
@@ -95,10 +127,14 @@
 
     <nav class="dock" id="dock" aria-label="Разделы">
       <button class="dock-tab" id="tabOrders" data-tab="orders" type="button">
-        <span class="dock-ico" id="icoTabOrders"></span><span id="tabOrdersLabel">Заказы</span><i class="dot" id="tabOrdersDot" hidden></i>
+        <span class="dock-ico" id="icoTabOrders"></span>
+        <span class="dock-label" id="tabOrdersLabel">Заказы</span>
+        <span class="dock-count" id="tabOrdersCount" hidden></span>
       </button>
       <button class="dock-tab" id="tabShop" data-tab="shop" type="button">
-        <span class="dock-ico" id="icoTabShop"></span><span id="tabShopLabel">Магазин</span><i class="dot" id="tabShopDot" hidden></i>
+        <span class="dock-ico" id="icoTabShop"></span>
+        <span class="dock-label" id="tabShopLabel">Магазин</span>
+        <span class="dock-count" id="tabShopCount" hidden></span>
       </button>
     </nav>
   </div>

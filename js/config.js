@@ -1,4 +1,4 @@
-/**
+﻿/**
  * НейроЭволюция — единственный источник правды по балансу.
  * Файл не зависит от DOM и работает как в браузере, так и в Node (тесты, экспорт JSON).
  */
@@ -40,73 +40,73 @@ export function brainLevelRewardCoins(level) {
 export const ITEMS = [
   {
     tier: 1, id: 'bit', nameRu: 'Бит', nameEn: 'Bit', sell: 1, mergeCoins: 0, mergeXp: 0,
-    color: '#8d99a0', color2: '#57626a',
+    color: '#9ad5ff', color2: '#2b59ff',
     descRu: 'Простейшая единица информации. Начало любой нейросети.',
     descEn: 'The simplest unit of information. Where every neural network begins.',
   },
   {
     tier: 2, id: 'transistor', nameRu: 'Транзистор', nameEn: 'Transistor', sell: 3, mergeCoins: 2, mergeXp: 1,
-    color: '#86a982', color2: '#4c6b4f',
+    color: '#ffd95a', color2: '#ffb703',
     descRu: 'Крошечный переключатель, открывший эру вычислений.',
     descEn: 'A tiny switch that opened the era of computing.',
   },
   {
     tier: 3, id: 'gate', nameRu: 'Логический вентиль', nameEn: 'Logic Gate', sell: 8, mergeCoins: 6, mergeXp: 2,
-    color: '#74aca5', color2: '#3f6d69',
+    color: '#6fe7d2', color2: '#12b5a5',
     descRu: 'И, ИЛИ, НЕ — из простых правил рождается логика.',
     descEn: 'AND, OR, NOT — simple rules give birth to logic.',
   },
   {
     tier: 4, id: 'chip', nameRu: 'Микросхема', nameEn: 'Microchip', sell: 20, mergeCoins: 15, mergeXp: 3,
-    color: '#7f99b8', color2: '#48617f',
+    color: '#ffa8d0', color2: '#ff4fa3',
     descRu: 'Тысячи вентилей на одном кристалле кремния.',
     descEn: 'Thousands of gates on a single silicon die.',
   },
   {
     tier: 5, id: 'cpu', nameRu: 'Процессор', nameEn: 'Processor', sell: 50, mergeCoins: 38, mergeXp: 4,
-    color: '#8e91bd', color2: '#535785',
+    color: '#ff8fa3', color2: '#ff4d6d',
     descRu: 'Сердце компьютера, исполняющее миллиарды операций.',
     descEn: 'The heart of a computer, running billions of operations.',
   },
   {
     tier: 6, id: 'neuron', nameRu: 'Нейрон', nameEn: 'Neuron', sell: 120, mergeCoins: 90, mergeXp: 5,
-    color: '#a88cb5', color2: '#674d79',
+    color: '#b8f07f', color2: '#2fbf71',
     descRu: 'Живая искра интеллекта, вдохновившая инженеров.',
     descEn: 'A living spark of intelligence that inspired engineers.',
   },
   {
     tier: 7, id: 'neuralnet', nameRu: 'Нейросеть', nameEn: 'Neural Network', sell: 300, mergeCoins: 225, mergeXp: 6,
-    color: '#bf8c7d', color2: '#7d4c43',
+    color: '#ffd166', color2: '#ff8f3f',
     descRu: 'Слои связанных нейронов учатся находить закономерности.',
     descEn: 'Layers of connected neurons learn to spot patterns.',
   },
   {
     tier: 8, id: 'llm', nameRu: 'Языковая модель', nameEn: 'Language Model', sell: 750, mergeCoins: 560, mergeXp: 7,
-    color: '#cc9a6a', color2: '#87562f',
+    color: '#7fd4ff', color2: '#2b59ff',
     descRu: 'Миллиарды параметров, понимающие человеческую речь.',
     descEn: 'Billions of parameters that understand human language.',
   },
   {
     tier: 9, id: 'multimodal', nameRu: 'Мультимодальный ИИ', nameEn: 'Multimodal AI', sell: 1800, mergeCoins: 1350, mergeXp: 8,
-    color: '#d4955c', color2: '#96582a',
+    color: '#ffa3e6', color2: '#ff4fa3',
     descRu: 'Видит, слышит, читает и рисует — все чувства в одной модели.',
     descEn: 'Sees, hears, reads and draws — all senses in one model.',
   },
   {
     tier: 10, id: 'agent', nameRu: 'Автономный агент', nameEn: 'Autonomous Agent', sell: 4500, mergeCoins: 3400, mergeXp: 9,
-    color: '#dc9d55', color2: '#9d5d20',
+    color: '#ffe066', color2: '#ffb703',
     descRu: 'Сам ставит цели, планирует и действует в цифровом мире.',
     descEn: 'Sets goals, plans and acts on its own in the digital world.',
   },
   {
     tier: 11, id: 'agi', nameRu: 'Сверхразум', nameEn: 'Superintelligence', sell: 11000, mergeCoins: 8000, mergeXp: 10,
-    color: '#d6b04f', color2: '#8c6d1f',
+    color: '#72e3cf', color2: '#12b5a5',
     descRu: 'Превосходит человека в любой интеллектуальной задаче.',
     descEn: 'Surpasses humans in every intellectual task.',
   },
   {
     tier: 12, id: 'singularity', nameRu: 'Сингулярность', nameEn: 'Singularity', sell: 30000, mergeCoins: 20000, mergeXp: 11,
-    color: '#eed486', color2: '#b5862f',
+    color: '#ffd84d', color2: '#ff4d6d',
     descRu: 'Точка, после которой технологии растут неудержимо. Вершина эволюции!',
     descEn: 'The point where technology grows uncontrollably. The pinnacle of evolution!',
   },
@@ -207,3 +207,14 @@ export const FULLSCREEN_AD_MIN_SESSION_MS = 60_000;
 // ─── SDK ─────────────────────────────────────────────────────────────────────
 export const LEADERBOARD_NAME = 'brainLevel';
 export const SAVE_FLUSH_DEBOUNCE_MS = 800;
+
+// ─── Удержание и «Candy Tech Arcade» ─────────────────────────────────────────
+/** Каждое 10-е слияние — «удачное»: бонус монетами и энергией. */
+export const LUCKY_EVERY = 10;
+export const LUCKY_COIN_BONUS = 25;
+export const LUCKY_ENERGY_BONUS = 1;
+/** «Пока тебя не было» показывается при отсутствии не меньше 30 минут. */
+export const RETURN_THRESHOLD_MS = 30 * 60 * 1000;
+/** Уровни ИИ-мозга, с которых начинаются 5 стадий эволюции маскота «Битик». */
+export const MASCOT_STAGE_LEVELS = [1, 5, 9, 13, 17];
+export const MASCOT_STAGES = MASCOT_STAGE_LEVELS.length;

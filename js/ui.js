@@ -1,24 +1,31 @@
 /**
- * UI-слой «НейроЭволюции»: рендер HUD, поля, магазина, заказов, модалок, тостов,
- * drag-and-drop (pointer events — мышь + тач), подсказки и эффекты.
+ * UI-слой «НейроЭволюции» (Candy Tech Arcade): рендер HUD, поля, магазина,
+ * заказов, модалок, тостов, подсказок, маскота «Битик» и эффектов.
  * Не содержит бизнес-логики: вызывает колбэки handlers, переданные из main.js.
  */
 import {
   BOARD_COLS, BOARD_ROWS, BOARD_SIZE, GEN_CELL, MAX_TIER, ITEM_BY_TIER, MAX_GENERATOR_LEVEL,
-  ENERGY_PACK_COST, BRAIN_MAX_LEVEL, ORDER_DOUBLE_WINDOW_MS, ORDER_SLOTS, generatorConfig,
+  ENERGY_PACK_COST, BRAIN_MAX_LEVEL, ORDER_DOUBLE_WINDOW_MS, generatorConfig,
   brainCoinMult, brainLevelRewardCoins, MILESTONE_TIERS, milestoneReward, ACHIEVEMENTS,
   DAILY_REWARDS, DAILY_CYCLE_DAYS, PRESTIGE_MIN_BRAIN_LEVEL, PRESTIGE_COIN_BONUS_PER_POINT,
+  MASCOT_STAGE_LEVELS, MASCOT_STAGES,
 } from './config.js';
 import { t, itemName, itemDesc, formatNumber, formatTime, formatPlayTime, getLang } from './i18n.js';
-import { uiIcon, itemGlyph, generatorGlyph, brainGlyph, tierBand } from './icons.js';
+import { uiIcon, itemGlyph, generatorGlyph, brainGlyph, tierBand, mascotGlyph } from './icons.js';
 import { fx } from './fx.js';
 import { audio } from './audio.js';
 import {
   getMaxEnergy, energyNextInMs, getCoinMult, getBrainNeed, getNextGeneratorLevel, countTier,
   achievementProgress, getDailyStatus, prestigeGain, getPrestigeBonus,
+  getUnseenAchievementsCount, markAchievementsSeen, getLuckyStatus, getMascotStage, nextGoal,
+  getReadyOrdersCount,
 } from './logic.js';
 
 const DROP_CLASSES = ['drop-ok', 'drop-merge', 'drop-swap'];
+const MASCOT_COOLDOWN_MS = 40_000;
+const CANDY = ['#ff4d6d', '#ffb703', '#2b59ff', '#7bd932', '#ff4fa3', '#12b5a5', '#fffdf7'];
+const INK = '#1b1f3b';
+const BRAND_SVG = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="16" fill="#2b59ff" stroke="#1b1f3b" stroke-width="4"/><path d="M32 18v28M18 32h28" fill="none" stroke="#ffb703" stroke-width="8" stroke-linecap="round"/><circle cx="19" cy="19" r="4" fill="#ffffff"/><path d="M47 12l2.2 5.3L54.5 19.5l-5.3 2.2L47 27l-2.2-5.3L39.5 19.5l5.3-2.2z" fill="#ff4d6d" stroke="#1b1f3b" stroke-width="2.4" stroke-linejoin="round"/></svg>`;
 
 export class UI {
   constructor(handlers) {
@@ -28,12 +35,19 @@ export class UI {
     this.cellSize = 64;
     this.selectedCell = null;
     this.drag = null;
-    this.modal = null; // { options, dismissible, onClose }
+    this.modal = null; // { options, dismissible, kind }
     this._hintTimer = 0;
     this._hintDismissed = false;
     this._lastTutorial = -1;
     this._tutorialCells = [];
     this._lbOpen = false;
+    this._paused = false;
+    this._lastMascotSay = 0;
+    this._bubbleTimer = 0;
+    this._moodTimer = 0;
+    this._mascotStage = 0;
+    this._dailySig = '';
+    this._dailyCanClaim = null;
     this.el = {};
   }
 
@@ -49,45 +63,63 @@ export class UI {
     const $ = (id) => document.getElementById(id);
     const el = this.el;
     for (const id of [
-      'app', 'board', 'boardFrame', 'stage', 'panelShop', 'panelOrders', 'dock', 'tabOrders', 'tabShop',
-      'tabOrdersDot', 'tabShopDot', 'tabOrdersLabel', 'tabShopLabel', 'sellBar', 'hintBubble', 'fx',
-      'modalRoot', 'toasts', 'pillCoins', 'pillEnergy', 'pillBrain', 'coinsVal', 'energyVal', 'energyTimer',
-      'brainLvlVal', 'btnRating', 'btnHelp', 'btnSound', 'boardShake', 'boot', 'energyCells',
+      'boot', 'app', 'board', 'boardFrame', 'boardShake', 'stage', 'panelShop', 'panelOrders', 'dock',
+      'tabOrders', 'tabShop', 'tabOrdersCount', 'tabShopCount', 'tabOrdersLabel', 'tabShopLabel',
+      'sellBar', 'hintBubble', 'fx', 'modalRoot', 'toasts', 'pillCoins', 'pillEnergy', 'pillBrain',
+      'coinsVal', 'energyVal', 'energyTimer', 'brainLvlVal', 'brainLvlLabel', 'btnRating', 'btnHelp',
+      'btnSound', 'btnLang', 'langLabel', 'lblRating', 'lblHelp', 'energyCells', 'brandMark', 'brandName',
+      'goalBar', 'goalIco', 'goalLabel', 'goalText', 'goalFill', 'goalLeft',
+      'luckyRing', 'luckyNum', 'luckyText', 'mascot', 'mascotSvg', 'mascotBubble',
     ]) el[id] = $(id);
 
     fx.attach(el.fx);
 
     // Статичные иконки
-    $('brandMark').innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" fill="#faf5e6" stroke="#2b2620" stroke-width="3"/><rect x="7.5" y="7.5" width="49" height="49" fill="none" stroke="#2b2620" stroke-width="1" stroke-dasharray="3 2"/><path d="M21 46V19h5.5L40 38V19h5v27h-5.5L27 27v19z" fill="#2b2620"/><rect x="14" y="49" width="36" height="4" fill="#b3402a"/></svg>`;
+    if (el.brandMark) el.brandMark.innerHTML = BRAND_SVG;
     $('icoCoins').innerHTML = uiIcon('coin');
     $('icoEnergy').innerHTML = uiIcon('bolt');
     $('icoBrain').innerHTML = brainGlyph();
     $('icoRating').innerHTML = uiIcon('trophy');
     $('icoHelp').innerHTML = uiIcon('help');
-    $('icoTabOrders').innerHTML = uiIcon('list');
+    $('icoLang').innerHTML = uiIcon('language');
+    $('icoTabOrders').innerHTML = uiIcon('orders');
     $('icoTabShop').innerHTML = uiIcon('shop');
 
     this._buildBoard();
-    this._buildShopPanel();
     this._attachEvents();
     this.applyStaticTexts();
-    this.setTab(this.el.app.dataset.tab || 'orders', true);
+    this.setTab(el.app.dataset.tab || 'orders', true);
     this.fitBoard();
+    this.updateMascot();
     this.renderAll();
+    setTimeout(() => this.sayMascot('hello'), 1800);
   }
 
   applyStaticTexts() {
     document.documentElement.lang = getLang();
     document.title = t('app.title') + ' — ' + t('app.tagline');
+    if (this.el.brandName) this.el.brandName.textContent = t('app.title');
     this.el.tabOrdersLabel.textContent = t('tabs.orders');
     this.el.tabShopLabel.textContent = t('tabs.shop');
+    this.el.lblRating.textContent = t('hud.rating');
+    this.el.lblHelp.textContent = t('hud.help');
+    this.el.langLabel.textContent = getLang().toUpperCase();
     this.el.btnRating.setAttribute('aria-label', t('hud.rating'));
     this.el.btnRating.title = t('hud.rating');
     this.el.btnHelp.setAttribute('aria-label', t('hud.help'));
     this.el.btnHelp.title = t('hud.help');
     this.el.pillEnergy.setAttribute('aria-label', t('hud.energy'));
-    this.el.pillBrain.title = t('hud.brain');
-    this.el.pillCoins.title = t('hud.coins');
+    this.el.pillCoins.setAttribute('aria-label', t('hud.coins'));
+    const lang = getLang();
+    const next = lang === 'ru' ? 'EN' : 'RU';
+    const langAria = t('hud.langAria', { lang: lang.toUpperCase(), next });
+    this.el.btnLang.setAttribute('aria-label', langAria);
+    this.el.btnLang.title = langAria;
+    this.el.goalLabel.textContent = t('goal.label');
+    this._dailySig = '';
+    this._buildShopPanel();
+    if (this.el.mascotBubble) this.el.mascotBubble.hidden = true;
+    this.fitBoard();
   }
 
   _buildBoard() {
@@ -103,75 +135,98 @@ export class UI {
     }
   }
 
+  _sheetCloseHTML() {
+    return `<button class="sheet-close" data-sheet-close type="button" aria-label="${t('common.close')}" title="${t('common.close')}"><span>${uiIcon('close')}</span></button>`;
+  }
+
   _buildShopPanel() {
     this.el.panelShop.innerHTML = `
+      ${this._sheetCloseHTML()}
       <section class="card brain-card" aria-live="off">
-        <div class="card-kicker">${t('brain.kicker')}</div>
         <div class="brain-head">
-          <div class="brain-ico" id="brainIco">${brainGlyph()}</div>
+          <div class="brain-ico">${brainGlyph()}</div>
           <div class="brain-info">
             <div class="card-title">${t('brain.title')} <span class="lvl-badge" id="brainLvlBadge">${t('common.level')} 1</span></div>
             <div class="xp-bar"><i id="brainXpFill"></i></div>
             <div class="small muted" id="brainXpText" style="margin-top:4px">0 / 60 XP</div>
           </div>
         </div>
-        <div class="brain-bonus"><span style="width:14px;height:14px;display:inline-flex;color:var(--red)" id="brainBonusIco"></span><span id="brainBonusText"></span></div>
-        <div class="brain-next" id="brainNextText"></div>
-        <button class="evo-link evo-link-daily" id="btnDaily" type="button">
-          <span class="evo-link-ico">${uiIcon('gift')}</span>
-          <span class="evo-link-label">${t('daily.open')}</span>
-          <span class="evo-link-count" id="dailyCount">+${formatNumber(DAILY_REWARDS[0])}</span>
-        </button>
-        <button class="evo-link" id="btnEvoTree" type="button">
-          <span class="evo-link-ico">${uiIcon('evolution')}</span>
-          <span class="evo-link-label">${t('collection.open')}</span>
-          <span class="evo-link-count" id="evoCount">1/${MAX_TIER}</span>
-        </button>
-        <button class="evo-link" id="btnStats" type="button">
-          <span class="evo-link-ico">${uiIcon('chart')}</span>
-          <span class="evo-link-label">${t('stats.open')}</span>
-          <span class="evo-link-count" id="statsCount">0/${MILESTONE_TIERS.length}</span>
-        </button>
-        <button class="evo-link" id="btnAchievements" type="button">
-          <span class="evo-link-ico">${uiIcon('award')}</span>
-          <span class="evo-link-label">${t('ach.open')}</span>
-          <span class="evo-link-count" id="achCount">0/${ACHIEVEMENTS.length}</span>
-        </button>
-        <button class="evo-link evo-link-prestige" id="btnPrestige" type="button">
-          <span class="evo-link-ico">${uiIcon('prestige')}</span>
-          <span class="evo-link-label">${t('prestige.open')}</span>
-          <span class="evo-link-count" id="prestigeCount">+0%</span>
-        </button>
+        <div class="brain-bonus"><span class="brain-bonus-ico" id="brainBonusIco"></span><span id="brainBonusText"></span></div>
+        <div class="brain-next muted" id="brainNextText"></div>
+        <div class="menu-list">
+          <button class="menu-btn menu-btn-daily" id="btnDaily" type="button">
+            <span class="menu-ico">${uiIcon('gift')}</span>
+            <span class="menu-body">
+              <span class="menu-label">${t('daily.open')}</span>
+              <span class="daily-caps" id="dailyCaps" aria-hidden="true"></span>
+            </span>
+            <span class="menu-meta">
+              <span class="menu-count" id="dailyCount"></span>
+              <span class="menu-timer" id="dailyTimer"></span>
+            </span>
+          </button>
+          <button class="menu-btn menu-btn-evo" id="btnEvoTree" type="button">
+            <span class="menu-ico">${uiIcon('evolution')}</span>
+            <span class="menu-body"><span class="menu-label">${t('collection.open')}</span></span>
+            <span class="menu-meta"><span class="menu-count" id="evoCount">1/${MAX_TIER}</span></span>
+          </button>
+          <button class="menu-btn menu-btn-stats" id="btnStats" type="button">
+            <span class="menu-ico">${uiIcon('chart')}</span>
+            <span class="menu-body"><span class="menu-label">${t('stats.open')}</span></span>
+            <span class="menu-meta"><span class="menu-count" id="statsCount">0/${MILESTONE_TIERS.length}</span></span>
+          </button>
+          <button class="menu-btn menu-btn-ach" id="btnAchievements" type="button">
+            <span class="menu-ico">${uiIcon('award')}</span>
+            <span class="menu-body"><span class="menu-label">${t('ach.open')}</span></span>
+            <span class="menu-meta">
+              <span class="badge" id="badgeAch" hidden></span>
+              <span class="menu-count" id="achCount">0/${ACHIEVEMENTS.length}</span>
+            </span>
+          </button>
+          <button class="menu-btn menu-btn-prestige" id="btnPrestige" type="button">
+            <span class="menu-ico">${uiIcon('prestige')}</span>
+            <span class="menu-body"><span class="menu-label">${t('prestige.open')}</span></span>
+            <span class="menu-meta">
+              <span class="badge badge-prestige" id="prestigeBadge" hidden>${t('prestige.readyBadge')}</span>
+              <span class="menu-count" id="prestigeCount">+0%</span>
+            </span>
+          </button>
+        </div>
       </section>
 
       <section class="card shop-card gen-card">
-        <span class="rivet rivet-tl" aria-hidden="true"></span><span class="rivet rivet-tr" aria-hidden="true"></span><span class="rivet rivet-bl" aria-hidden="true"></span><span class="rivet rivet-br" aria-hidden="true"></span>
-        <div class="card-kicker">${t('shop.gen.kicker')}</div>
         <div class="card-head">
-          <h3 class="card-title">${t('shop.gen.title')} <span class="lvl-badge" id="genLvlBadge"></span></h3>
+          <h3 class="card-title">${uiIcon('generator')}${t('shop.gen.title')} <span class="lvl-badge" id="genLvlBadge"></span></h3>
         </div>
-        <div class="gen-slot-bar" aria-hidden="true"></div>
         <div class="gen-ticks" id="genTicks" aria-hidden="true"></div>
         <div class="chances" id="genChances"></div>
         <div class="chances" id="genNextChances"></div>
-        <div class="shop-desc" id="genDesc"></div>
-        <div class="shop-actions" style="margin-top:8px">
+        <div class="shop-desc muted" id="genDesc"></div>
+        <div class="shop-actions">
           <button class="btn btn-primary btn-block" id="btnUpgradeGen" type="button"></button>
         </div>
       </section>
 
       <section class="card shop-card">
-        <div class="card-kicker">${t('shop.energy.kicker')}</div>
         <div class="card-head">
-          <h3 class="card-title">${t('shop.energy.title')}</h3>
+          <h3 class="card-title">${uiIcon('bolt')}${t('shop.energy.title')}</h3>
           <span class="lvl-badge" id="energyBadge">30/30</span>
         </div>
-        <div class="shop-desc" id="energyDesc"></div>
-        <div class="shop-buttons" style="margin-top:8px">
+        <div class="shop-desc muted" id="energyDesc"></div>
+        <div class="shop-buttons">
           <button class="btn btn-gold" id="btnBuyEnergy" type="button"></button>
           <button class="btn btn-ad" id="btnAdEnergy" type="button"></button>
         </div>
       </section>`;
+
+    this.el.panelOrders.innerHTML = `
+      ${this._sheetCloseHTML()}
+      <div class="panel-head">
+        <h2 class="card-title">${uiIcon('orders')}${t('orders.title')}</h2>
+        <span class="pill pill-soft" id="ordersReadyBadge" hidden></span>
+      </div>
+      <div class="orders" id="ordersList"></div>`;
+
     const $ = (id) => document.getElementById(id);
     this.el.brainLvlBadge = $('brainLvlBadge');
     this.el.brainXpFill = $('brainXpFill');
@@ -187,18 +242,24 @@ export class UI {
     this.el.btnUpgradeGen = $('btnUpgradeGen');
     this.el.btnDaily = $('btnDaily');
     this.el.dailyCount = $('dailyCount');
+    this.el.dailyTimer = $('dailyTimer');
+    this.el.dailyCaps = $('dailyCaps');
     this.el.btnEvoTree = $('btnEvoTree');
     this.el.evoCount = $('evoCount');
     this.el.btnStats = $('btnStats');
     this.el.statsCount = $('statsCount');
     this.el.btnAchievements = $('btnAchievements');
+    this.el.badgeAch = $('badgeAch');
     this.el.achCount = $('achCount');
     this.el.btnPrestige = $('btnPrestige');
+    this.el.prestigeBadge = $('prestigeBadge');
     this.el.prestigeCount = $('prestigeCount');
     this.el.energyBadge = $('energyBadge');
     this.el.energyDesc = $('energyDesc');
     this.el.btnBuyEnergy = $('btnBuyEnergy');
     this.el.btnAdEnergy = $('btnAdEnergy');
+    this.el.ordersList = $('ordersList');
+    this.el.ordersReadyBadge = $('ordersReadyBadge');
     this.el.brainBonusIco.innerHTML = uiIcon('star');
 
     this.el.btnDaily.addEventListener('click', () => this.handlers.onOpenDaily?.());
@@ -209,17 +270,17 @@ export class UI {
     this.el.btnPrestige.addEventListener('click', () => this.handlers.onOpenPrestige?.());
     this.el.btnBuyEnergy.addEventListener('click', () => this.handlers.onBuyEnergy?.(false));
     this.el.btnAdEnergy.addEventListener('click', () => this.handlers.onAdEnergy?.());
-    this.el.panelOrders.innerHTML = `
-      <div class="panel-head">
-        <div>
-          <div class="card-kicker">${t('orders.kicker')}</div>
-          <h2 class="card-title">${t('orders.title')}</h2>
-        </div>
-        <span class="pill pill-soft" id="ordersReadyBadge" hidden></span>
-      </div>
-      <div class="orders" id="ordersList"></div>`;
-    this.el.ordersList = document.getElementById('ordersList');
-    this.el.ordersReadyBadge = document.getElementById('ordersReadyBadge');
+    this.el.ordersList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const card = btn.closest('.order-card');
+      if (!card) return;
+      const orderId = Number(card.dataset.order);
+      const action = btn.dataset.action;
+      if (action === 'claim') this.handlers.onClaimOrder?.(orderId);
+      else if (action === 'double') this.handlers.onDoubleOrder?.(orderId);
+      else if (action === 'refresh') this.handlers.onRefreshOrder?.(orderId);
+    });
   }
 
   _attachEvents() {
@@ -234,31 +295,34 @@ export class UI {
 
     // HUD
     el.btnSound.addEventListener('click', () => this.handlers.onToggleSound?.());
+    el.btnLang.addEventListener('click', () => this.handlers.onToggleLang?.());
     el.btnHelp.addEventListener('click', () => this.handlers.onOpenHelp?.());
     el.btnRating.addEventListener('click', () => this.handlers.onOpenLeaderboard?.());
     el.pillEnergy.addEventListener('click', () => this.handlers.onEnergyPill?.());
     el.pillBrain.addEventListener('click', () => this.handlers.onOpenCollection?.());
     el.pillCoins.addEventListener('click', () => this.handlers.onCoinPill?.());
+    el.mascot.addEventListener('click', () => this._onMascotClick());
 
-    // Док-табы (мобильная раскладка)
+    // Док-табы и шторки (мобильная раскладка)
     el.dock.addEventListener('click', (e) => {
       const tab = e.target.closest('.dock-tab');
       if (!tab) return;
-      this.setTab(tab.dataset.tab);
+      const name = tab.dataset.tab;
+      if (el.app.classList.contains('panel-open') && el.app.dataset.tab === name) {
+        this.closePanel();
+        audio.play('click');
+      } else {
+        this.openPanel(name);
+      }
     });
-
-    // Заказы (делегирование)
-    el.ordersList.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-action]');
-      if (!btn) return;
-      const card = btn.closest('.order-card');
-      if (!card) return;
-      const orderId = Number(card.dataset.order);
-      const action = btn.dataset.action;
-      if (action === 'claim') this.handlers.onClaimOrder?.(orderId);
-      else if (action === 'double') this.handlers.onDoubleOrder?.(orderId);
-      else if (action === 'refresh') this.handlers.onRefreshOrder?.(orderId);
-    });
+    for (const panel of [el.panelShop, el.panelOrders]) {
+      panel.addEventListener('click', (e) => {
+        if (e.target.closest('.sheet-close')) {
+          audio.play('click');
+          this.closePanel();
+        }
+      });
+    }
 
     // Модалка: клик по фону и кнопкам
     el.modalRoot.addEventListener('click', (e) => {
@@ -267,7 +331,7 @@ export class UI {
         return;
       }
       const x = e.target.closest('.modal-x');
-      if (x) { this.closeModal(); return; }
+      if (x) { audio.play('click'); this.closeModal(); return; }
       const act = e.target.closest('[data-modal-action]');
       if (act) this._onModalAction(act);
     });
@@ -278,9 +342,11 @@ export class UI {
     window.addEventListener('resize', () => this.fitBoard());
     window.addEventListener('orientationchange', () => setTimeout(() => this.fitBoard(), 120));
 
-    // Клавиатура: Escape закрывает закрываемые модалки
+    // Клавиатура: Escape закрывает модалки и шторки
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.modal && this.modal.dismissible) this.closeModal();
+      if (e.key !== 'Escape') return;
+      if (this.modal && this.modal.dismissible) this.closeModal();
+      else if (el.app.classList.contains('panel-open')) this.closePanel();
     });
 
     // Продажа
@@ -290,7 +356,7 @@ export class UI {
     });
   }
 
-  // ─── Табы ────────────────────────────────────────────────────────────────
+  // ─── Табы и мобильная шторка ─────────────────────────────────────────────
   setTab(tab, silent = false) {
     if (tab !== 'orders' && tab !== 'shop') tab = 'orders';
     const app = this.el.app;
@@ -301,19 +367,37 @@ export class UI {
     this.el.tabShop.classList.toggle('is-active', tab === 'shop');
   }
 
+  openPanel(tab) {
+    this.setTab(tab);
+    this.el.app.classList.add('panel-open');
+  }
+
+  closePanel() {
+    this.el.app.classList.remove('panel-open');
+  }
+
   // ─── Размер поля ─────────────────────────────────────────────────────────
   fitBoard() {
     const stage = this.el.stage;
     const rect = stage.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
-    const reserve = 30; // рамка + отступы
-    const availW = rect.width - reserve;
-    const availH = rect.height - reserve;
+    const fcs = getComputedStyle(this.el.boardFrame);
+    const bcs = getComputedStyle(this.el.board);
+    const px = (v) => parseFloat(v) || 0;
+    const gapX = px(bcs.columnGap) * (BOARD_COLS - 1);
+    const gapY = px(bcs.rowGap) * (BOARD_ROWS - 1);
+    const frameW = px(fcs.paddingLeft) + px(fcs.paddingRight) + px(fcs.borderLeftWidth) + px(fcs.borderRightWidth);
+    const frameH = px(fcs.paddingTop) + px(fcs.paddingBottom) + px(fcs.borderTopWidth) + px(fcs.borderBottomWidth);
+    const stageGap = px(getComputedStyle(stage).rowGap);
+    const bubble = this.el.mascotBubble;
+    const bubbleExtra = bubble && !bubble.hidden ? bubble.offsetHeight + stageGap : 0;
+    const availW = rect.width - frameW - gapX;
+    const availH = rect.height - frameH - gapY - bubbleExtra;
     let cell = Math.floor(Math.min(availW / BOARD_COLS, availH / BOARD_ROWS, 132));
-    cell = Math.max(30, cell);
+    cell = Math.max(20, cell);
     this.cellSize = cell;
-    const w = cell * BOARD_COLS;
-    const h = cell * BOARD_ROWS;
+    const w = cell * BOARD_COLS + gapX;
+    const h = cell * BOARD_ROWS + gapY;
     this.el.board.style.setProperty('--cell', cell + 'px');
     this.el.board.style.setProperty('--board-w', w + 'px');
     this.el.board.style.setProperty('--board-h', h + 'px');
@@ -327,19 +411,17 @@ export class UI {
     const def = ITEM_BY_TIER[tier];
     const band = tierBand(tier);
     const bandClass = band === 4 ? ' tier-max' : band === 3 ? ' tier-red' : band === 2 ? ' tier-blue' : '';
-    const stamp = tier >= MAX_TIER ? `<span class="tile-stamp">${t('tile.maxStamp')}</span>` : '';
-    return `<div class="tile${bandClass}"${uid != null ? ` data-uid="${uid}"` : ''} data-tier="${tier}" style="--c1:${def.color};--c2:${def.color2};--hatch:${tier}"><span class="tile-hatch"></span>${itemGlyph(tier)}<span class="tile-tier">${tier}</span>${stamp}</div>`;
+    return `<div class="tile${bandClass}"${uid != null ? ` data-uid="${uid}"` : ''} data-tier="${tier}" style="--c1:${def.color};--c2:${def.color2}">${itemGlyph(tier)}<span class="tile-tier">${tier}</span></div>`;
   }
 
   genTileHTML(level = 1) {
     const pips = Array.from({ length: MAX_GENERATOR_LEVEL }, (_, i) =>
       `<i${i < level ? ' class="on"' : ''}></i>`).join('');
-    return `<div class="tile gen" data-gen="1" data-lvl="${level}" role="button" aria-label="${t('generator.label')}"><span class="gen-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="gen-slot" aria-hidden="true"></span>${generatorGlyph()}<span class="gen-pips" aria-hidden="true">${pips}</span><span class="gen-cost">${uiIcon('bolt')}1</span></div>`;
+    return `<div class="tile gen" data-gen="1" data-lvl="${level}" role="button" aria-label="${t('generator.label')}">${generatorGlyph()}<span class="gen-pips" aria-hidden="true">${pips}</span><span class="gen-cost">${uiIcon('bolt')}1</span></div>`;
   }
 
   renderBoard(opts = {}) {
     const s = this.state;
-    // Генератор (пересобираем при изменении уровня, чтобы обновить индикаторы прокачки)
     const genCell = this.cells[GEN_CELL];
     const genCur = genCell.firstElementChild;
     if (!genCur || genCur.dataset.lvl !== String(s.generatorLevel)) {
@@ -369,7 +451,7 @@ export class UI {
       const animClass = opts.mergeCell === i ? 'merge-pop' : (opts.spawnCell === i ? 'pop-in' : '');
       if (animClass) {
         tile.classList.add(animClass);
-        setTimeout(() => tile.classList.remove(animClass), 460);
+        setTimeout(() => tile.classList.remove(animClass), 480);
       }
     }
   }
@@ -377,7 +459,7 @@ export class UI {
   // ─── Drag & Drop ─────────────────────────────────────────────────────────
   _onPointerDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (this.modal) return;
+    if (this.modal || this._paused) return;
     this.handlers.onUserGesture?.();
     const cellEl = e.target.closest('.cell');
     if (!cellEl || !this.el.board.contains(cellEl)) return;
@@ -489,7 +571,6 @@ export class UI {
     }
     cell.classList.add(cls);
     if (previewTier) {
-      // Живой предпросмотр результата слияния прямо в целевой клетке
       const preview = document.createElement('div');
       preview.className = 'merge-preview';
       preview.innerHTML = this.tileHTML(previewTier);
@@ -519,7 +600,6 @@ export class UI {
       return;
     }
     if (!d.started) {
-      // Тап по предмету — выделение / продажа
       if (this.selectedCell === d.from) this._deselect();
       else this._select(d.from);
       return;
@@ -567,19 +647,24 @@ export class UI {
   // ─── HUD ─────────────────────────────────────────────────────────────────
   renderHud() {
     const s = this.state;
+    const now = Date.now();
     const max = getMaxEnergy(s);
     this.el.coinsVal.textContent = formatNumber(s.coins);
     this.el.energyVal.textContent = `${s.energy}/${max}`;
     if (this.el.energyCells) {
-      const cells = 10;
+      const cells = 6;
       const lit = s.energy <= 0 ? 0 : Math.max(1, Math.round((s.energy / max) * cells));
       let cellsHtml = '';
       for (let i = 0; i < cells; i++) cellsHtml += `<i${i < lit ? ' class="on"' : ''}></i>`;
       this.el.energyCells.innerHTML = cellsHtml;
     }
+    if (s.energy >= max) this.el.energyTimer.textContent = '';
+    else {
+      const ms = energyNextInMs(s, now);
+      this.el.energyTimer.textContent = ms > 0 ? t('hud.energyNext', { time: formatTime(ms) }) : '';
+    }
     this.el.brainLvlVal.textContent = String(s.brainLevel);
-    const lvlLabel = document.getElementById('brainLvlLabel');
-    if (lvlLabel) lvlLabel.textContent = t('common.level');
+    this.el.brainLvlLabel.textContent = t('common.level');
     this.el.pillEnergy.classList.toggle('is-empty', s.energy < 1);
     const brainMax = s.brainLevel >= BRAIN_MAX_LEVEL;
     const brainTip = brainMax
@@ -596,6 +681,26 @@ export class UI {
     this.el.btnSound.classList.toggle('is-off', !soundOn);
     this.el.btnSound.setAttribute('aria-label', soundOn ? t('hud.soundOn') : t('hud.soundOff'));
     this.el.btnSound.title = soundOn ? t('hud.soundOn') : t('hud.soundOff');
+    this._renderDockBadges(now);
+  }
+
+  _renderDockBadges(now = Date.now()) {
+    const s = this.state;
+    if (!s) return;
+    const ready = getReadyOrdersCount(s);
+    if (this.el.tabOrdersCount) {
+      this.el.tabOrdersCount.hidden = ready === 0;
+      if (ready > 0) this.el.tabOrdersCount.textContent = t('orders.readyShort', { n: ready });
+    }
+    this.el.tabOrders.classList.toggle('has-ready', ready > 0);
+    const daily = getDailyStatus(s, now);
+    const next = getNextGeneratorLevel(s);
+    const shopReady = daily.canClaim || !!(next && s.coins >= next.upgradeCost) || prestigeGain(s) > 0;
+    if (this.el.tabShopCount) {
+      this.el.tabShopCount.hidden = !shopReady;
+      this.el.tabShopCount.textContent = shopReady ? '!' : '';
+    }
+    this.el.tabShop.classList.toggle('has-ready', shopReady);
   }
 
   bumpCoins() {
@@ -603,6 +708,96 @@ export class UI {
     p.classList.remove('is-bump');
     void p.offsetWidth;
     p.classList.add('is-bump');
+    setTimeout(() => p.classList.remove('is-bump'), 450);
+  }
+
+  pulseSound() {
+    const btn = this.el.btnSound;
+    if (!btn) return;
+    btn.classList.remove('is-pulse');
+    void btn.offsetWidth;
+    btn.classList.add('is-pulse');
+    setTimeout(() => btn.classList.remove('is-pulse'), 520);
+  }
+
+  // ─── Цель, удача, подарок дня ────────────────────────────────────────────
+  _goalInfo(goal) {
+    if (!goal) return { title: '', left: '', pct: 0, icon: uiIcon('star') };
+    if (goal.type === 'complete') {
+      return { title: t('goal.complete'), left: '', pct: 100, icon: uiIcon('check') };
+    }
+    const left = t('goal.left', { n: formatNumber(goal.remaining) });
+    const pct = goal.target > 0 ? Math.max(0, Math.min(100, (goal.progress / goal.target) * 100)) : 0;
+    if (goal.type === 'milestone') {
+      return {
+        title: t('goal.milestone', { name: itemName(goal.tier) }),
+        left, pct, icon: itemGlyph(goal.tier),
+      };
+    }
+    let icon = uiIcon('star');
+    const [kind, value] = String(goal.icon || '').split(':');
+    if (kind === 'tier' && ITEM_BY_TIER[Number(value)]) icon = itemGlyph(Number(value));
+    else if (kind === 'ui' && value) icon = uiIcon(value);
+    return { title: t(`ach.${goal.id}.title`), left, pct, icon };
+  }
+
+  renderGoal() {
+    const g = nextGoal(this.state);
+    const info = this._goalInfo(g);
+    this.el.goalIco.innerHTML = info.icon;
+    this.el.goalText.textContent = info.title;
+    this.el.goalText.title = info.title;
+    this.el.goalFill.style.width = info.pct.toFixed(1) + '%';
+    this.el.goalLeft.hidden = !info.left;
+    this.el.goalLeft.textContent = info.left;
+    const leftForAria = info.left || t('ach.done');
+    this.el.goalBar.setAttribute('aria-label', t('goal.aria', { title: info.title, left: leftForAria }));
+  }
+
+  renderLucky() {
+    const st = getLuckyStatus(this.state);
+    const pct = st.every > 0 ? (st.progress / st.every) * 100 : 0;
+    this.el.luckyRing.style.setProperty('--p', pct.toFixed(1));
+    this.el.luckyNum.textContent = String(st.remaining);
+    const label = t('lucky.label', { n: st.remaining });
+    const bonus = t('lucky.bonus', { coins: st.bonusCoins, energy: st.bonusEnergy });
+    this.el.luckyRing.setAttribute('aria-label', `${label}. ${bonus}`);
+    this.el.luckyRing.title = bonus;
+    this.el.luckyText.textContent = t('lucky.left', { n: st.remaining });
+    this.el.luckyText.title = bonus;
+  }
+
+  _renderDaily(now = Date.now(), status = null) {
+    const s = this.state;
+    if (!s || !this.el.btnDaily) return;
+    const d = status || getDailyStatus(s, now);
+    this.el.btnDaily.classList.toggle('is-ready', d.canClaim);
+    if (this.el.dailyCount) {
+      this.el.dailyCount.textContent = d.canClaim ? `+${formatNumber(d.reward)}` : `${d.day}/${DAILY_CYCLE_DAYS}`;
+    }
+    if (this.el.dailyTimer) {
+      this.el.dailyTimer.textContent = d.canClaim ? '' : t('daily.timer', { time: formatTime(d.nextInMs) });
+    }
+    const sig = `${d.day}|${d.daysDone}|${d.canClaim ? 1 : 0}`;
+    if (this.el.dailyCaps && sig !== this._dailySig) {
+      this._dailySig = sig;
+      let caps = '';
+      for (let day = 1; day <= DAILY_CYCLE_DAYS; day++) {
+        const done = day <= d.daysDone;
+        const today = day === d.day && !done;
+        const cls = [done ? 'is-done' : '', today ? 'is-today' : ''].filter(Boolean).join(' ');
+        if (day === DAILY_CYCLE_DAYS) {
+          caps += `<i class="cap-prize${cls ? ' ' + cls : ''}" title="${escapeHtml(t('daily.day7'))}">${uiIcon('trophy')}</i>`;
+        } else {
+          caps += `<i${cls ? ` class="${cls}"` : ''}></i>`;
+        }
+      }
+      this.el.dailyCaps.innerHTML = caps;
+    }
+    this.el.btnDaily.setAttribute('aria-label', d.canClaim
+      ? t('daily.open')
+      : t('daily.timerAria', { time: formatTime(d.nextInMs) }));
+    this.el.btnDaily.title = d.canClaim ? t('daily.open') : t('daily.timerAria', { time: formatTime(d.nextInMs) });
   }
 
   // ─── Панель мозга и магазин ──────────────────────────────────────────────
@@ -622,15 +817,21 @@ export class UI {
       : t('brain.nextReward', { level: s.brainLevel + 1, coins: formatNumber(brainLevelRewardCoins(s.brainLevel + 1)) });
     const prestigeBonus = Math.round((getPrestigeBonus(s) - 1) * 100);
     if (this.el.prestigeCount) this.el.prestigeCount.textContent = `+${prestigeBonus}%`;
-    if (this.el.btnPrestige) this.el.btnPrestige.classList.toggle('is-ready', prestigeGain(s) > 0);
-    const daily = getDailyStatus(s, Date.now());
-    if (this.el.dailyCount) this.el.dailyCount.textContent = daily.canClaim ? `+${formatNumber(daily.reward)}` : `${daily.day}/${DAILY_CYCLE_DAYS}`;
-    if (this.el.btnDaily) this.el.btnDaily.classList.toggle('is-ready', daily.canClaim);
+    const prestigeReady = prestigeGain(s) > 0;
+    if (this.el.btnPrestige) this.el.btnPrestige.classList.toggle('is-ready', prestigeReady);
+    if (this.el.prestigeBadge) this.el.prestigeBadge.hidden = !prestigeReady;
     const found = Math.max(1, Math.min(MAX_TIER, s.maxTier || 1));
     if (this.el.evoCount) this.el.evoCount.textContent = `${found}/${MAX_TIER}`;
     if (this.el.btnEvoTree) this.el.btnEvoTree.classList.toggle('is-full', found >= MAX_TIER);
     if (this.el.statsCount) this.el.statsCount.textContent = `${(s.milestones || []).length}/${MILESTONE_TIERS.length}`;
     if (this.el.achCount) this.el.achCount.textContent = `${(s.achievements || []).length}/${ACHIEVEMENTS.length}`;
+    const unseen = getUnseenAchievementsCount(s);
+    if (this.el.badgeAch) {
+      this.el.badgeAch.hidden = unseen === 0;
+      this.el.badgeAch.textContent = String(unseen);
+    }
+    if (this.el.btnAchievements) this.el.btnAchievements.classList.toggle('has-badge', unseen > 0);
+    this._renderDaily(Date.now());
   }
 
   _chanceChips(weights, isNext = false) {
@@ -670,7 +871,7 @@ export class UI {
     btnUp.className = 'btn btn-block ' + (next ? (s.coins >= next.upgradeCost ? 'btn-gold' : 'btn-ghost') : 'btn-ghost');
     if (next) {
       btnUp.disabled = false;
-      btnUp.innerHTML = `${uiIcon('arrowUp')}<span>${t('shop.gen.upgrade', { cost: formatNumber(next.upgradeCost) })}</span><span class="muted small">(+5 ⚡)</span>`;
+      btnUp.innerHTML = `${uiIcon('arrowUp')}<span>${t('shop.gen.upgrade', { cost: formatNumber(next.upgradeCost) })}</span><span class="muted small">${t('shop.gen.maxEnergy')}</span>`;
     } else {
       btnUp.disabled = true;
       btnUp.innerHTML = `${uiIcon('check')}<span>${t('shop.gen.max')}</span>`;
@@ -686,9 +887,7 @@ export class UI {
     const adBtn = this.el.btnAdEnergy;
     adBtn.disabled = full;
     adBtn.innerHTML = `${uiIcon('ad')}<span>${t('shop.energy.ad')}</span>`;
-
-    // Точки-индикаторы на мобильном доке
-    this.el.tabShopDot.hidden = !((next && s.coins >= next.upgradeCost) || getDailyStatus(s, Date.now()).canClaim);
+    this._renderDockBadges(Date.now());
   }
 
   // ─── Заказы ──────────────────────────────────────────────────────────────
@@ -729,13 +928,11 @@ export class UI {
       }
       html += `
         <article class="order-card${ready ? ' is-ready' : ''}${claimed ? ' is-claimed' : ''}" data-order="${o.id}">
-          <span class="order-kicker">${t('orders.kicker')}</span>
           <div class="order-top">
             <div class="mini-tile" style="--c1:${def.color};--c2:${def.color2}">${itemGlyph(o.tier)}<span class="mini-tier">${o.tier}</span></div>
             <div class="order-info">
               <div class="order-name">${itemName(o.tier)}${countLabel}</div>
               <div class="order-prog${have >= o.count && !claimed ? ' is-ok' : ''}">${claimed ? t('orders.claimed') : `${have}/${o.count}`}</div>
-              ${ready || claimed ? `<span class="order-stamp">${t('orders.stampDone')}</span>` : ''}
             </div>
           </div>
           <div class="order-reward">
@@ -751,9 +948,7 @@ export class UI {
     const badge = this.el.ordersReadyBadge;
     badge.hidden = readyCount === 0;
     badge.textContent = t('orders.readyBadge', { n: readyCount });
-    this.el.tabOrdersDot.hidden = readyCount === 0;
-    if (readyCount > 0) this.el.tabOrders.classList.add('has-ready');
-    else this.el.tabOrders.classList.remove('has-ready');
+    this._renderDockBadges(Date.now());
   }
 
   orderCardEl(orderId) {
@@ -780,7 +975,7 @@ export class UI {
         <div class="sell-sub">${itemDesc(tier)}</div>
       </div>
       <button class="btn btn-gold btn-sm" data-sell type="button">${uiIcon('coin')}<span>${t('item.sellShort')} +${formatNumber(price)}</span></button>
-      <button class="sell-close" data-sell-close type="button" aria-label="${t('common.close')}"><span>${uiIcon('close')}</span></button>`;
+      <button class="sell-close" data-sell-close type="button" aria-label="${t('common.close')}" title="${t('common.close')}"><span>${uiIcon('close')}</span></button>`;
   }
 
   // ─── Подсказки ───────────────────────────────────────────────────────────
@@ -824,7 +1019,6 @@ export class UI {
       this._hintDismissed = false;
       clearTimeout(this._hintTimer);
       if (s.tutorial === 2) {
-        // Подсказка про заказы показывается 10 секунд, чтобы не мешать игре
         this._hintTimer = setTimeout(() => { this._hintDismissed = true; this.renderHint(); }, 10000);
       }
     }
@@ -853,6 +1047,97 @@ export class UI {
     bubble.style.top = top + 'px';
   }
 
+  // ─── Маскот «Битик» ──────────────────────────────────────────────────────
+  updateMascot() {
+    const s = this.state;
+    if (!s) return;
+    const stage = getMascotStage(s.brainLevel);
+    const prev = this._mascotStage;
+    if (stage !== prev && this.el.mascotSvg) {
+      this._mascotStage = stage;
+      this.el.mascotSvg.innerHTML = mascotGlyph(stage);
+    }
+    const box = this.el.mascot;
+    if (box) {
+      const nextLvl = MASCOT_STAGE_LEVELS[stage];
+      box.title = stage < MASCOT_STAGES
+        ? `${t('mascot.name')} · ${t('mascot.nextStage', { level: nextLvl })}`
+        : t('mascot.maxStage');
+      box.setAttribute('aria-label', `${t('mascot.aria')} · ${t('mascot.stage', { stage })}`);
+    }
+    if (prev && stage > prev) {
+      this.setMascotMood('happy');
+      this.sayMascot('evo', { stage });
+    }
+  }
+
+  setMascotMood(mood) {
+    const box = this.el.mascot;
+    if (!box) return;
+    clearTimeout(this._moodTimer);
+    if (mood === 'sleep') {
+      box.dataset.mood = 'sleep';
+      return;
+    }
+    if (this._paused) return;
+    box.dataset.mood = mood;
+    if (mood !== 'idle') {
+      this._moodTimer = setTimeout(() => {
+        if (!this._paused && this.el.mascot) this.el.mascot.dataset.mood = 'idle';
+      }, 2200);
+    }
+  }
+
+  /** Короткая реплика-подсказка в пузыре (не чаще раза в 40 секунд). */
+  sayMascot(key, params) {
+    const bubble = this.el.mascotBubble;
+    if (!bubble || this.drag) return false;
+    const now = Date.now();
+    if (now - this._lastMascotSay < MASCOT_COOLDOWN_MS) return false;
+    if (this._paused || this.modal || document.hidden) return false;
+    this._lastMascotSay = now;
+    const fullKey = String(key).startsWith('mascot.') ? key : `mascot.${key}`;
+    bubble.textContent = t(fullKey, params);
+    bubble.hidden = false;
+    this.fitBoard();
+    clearTimeout(this._bubbleTimer);
+    this._bubbleTimer = setTimeout(() => this._hideMascotBubble(), 4200);
+    return true;
+  }
+
+  _hideMascotBubble() {
+    const bubble = this.el.mascotBubble;
+    if (!bubble || bubble.hidden) return;
+    if (this.drag) {
+      clearTimeout(this._bubbleTimer);
+      this._bubbleTimer = setTimeout(() => this._hideMascotBubble(), 400);
+      return;
+    }
+    bubble.hidden = true;
+    this.fitBoard();
+  }
+
+  _onMascotClick() {
+    if (this._paused || this.modal) return;
+    const s = this.state;
+    if (!s) return;
+    const key = getDailyStatus(s, Date.now()).canClaim ? 'daily'
+      : (getReadyOrdersCount(s) > 0 ? 'orders' : 'merge');
+    this.setMascotMood('happy');
+    this.sayMascot(key);
+  }
+
+  setPaused(paused) {
+    this._paused = !!paused;
+    if (this._paused) {
+      clearTimeout(this._moodTimer);
+      this.setMascotMood('sleep');
+      this._hideMascotBubble();
+    } else {
+      this.setMascotMood('idle');
+    }
+  }
+
   // ─── Общий рендер ────────────────────────────────────────────────────────
   renderAll(opts = {}) {
     this.renderHud();
@@ -861,6 +1146,9 @@ export class UI {
     this.renderShop();
     this.renderOrders();
     this.renderSellBar();
+    this.renderGoal();
+    this.renderLucky();
+    this.updateMascot();
     this.renderHint();
   }
 
@@ -872,7 +1160,7 @@ export class UI {
     const max = getMaxEnergy(s);
     if (s.energy < max) {
       const ms = energyNextInMs(s, now);
-      this.el.energyTimer.textContent = ms > 0 ? formatTime(ms) : '';
+      this.el.energyTimer.textContent = ms > 0 ? t('hud.energyNext', { time: formatTime(ms) }) : '';
     } else if (this.el.energyTimer.textContent !== '') {
       this.el.energyTimer.textContent = '';
     }
@@ -893,13 +1181,17 @@ export class UI {
         label.textContent = t('modal.noEnergy.next', { time: formatTime(ms) });
       }
     }
-    // Ежедневная награда: индикатор в панели, таймер и смена суток в открытой модалке
     const daily = getDailyStatus(s, now);
-    if (daily.canClaim !== this._dailyCanClaim) {
-      this._dailyCanClaim = daily.canClaim;
+    const before = this._dailyCanClaim;
+    this._dailyCanClaim = daily.canClaim;
+    this._renderDaily(now, daily);
+    if (before !== null && before !== daily.canClaim) {
       this.renderBrain();
       this.renderShop();
+      this.renderHud();
+      this.renderGoal();
     }
+    // Модалка подарка дня: смена суток и живой таймер
     if (this.modal && this.modal.kind === 'daily') {
       const grid = this.el.modalRoot.querySelector('.daily-grid');
       if (grid && (grid.dataset.claimable === '1') !== daily.canClaim) {
@@ -920,22 +1212,24 @@ export class UI {
 
   fxSpawn(cellIndex, tier) {
     const c = this.cellCenter(cellIndex);
-    fx.burst(c.x, c.y, { colors: ['#faf5e6', '#e8b23a', '#2f5d8a', '#b3402a', '#2b2620'], count: 7, speed: 120, size: 4, life: 0.4 });
+    const def = ITEM_BY_TIER[tier] || ITEM_BY_TIER[1];
+    fx.burst(c.x, c.y, { colors: [def.color, def.color2, '#ffb703', '#ffffff'], count: 8, speed: 130, size: 4.5, life: 0.42 });
   }
 
   fxMerge(cellIndex, tier, res) {
     const c = this.cellCenter(cellIndex);
-    fx.ring(c.x, c.y, tier >= 9 ? '#b3402a' : '#2b2620', Math.max(26, this.cellSize * 0.6));
+    const def = ITEM_BY_TIER[tier] || ITEM_BY_TIER[1];
+    fx.ring(c.x, c.y, def.color, Math.max(28, this.cellSize * 0.62));
     fx.burst(c.x, c.y, {
-      colors: ['#faf5e6', '#e8b23a', '#b3402a', '#2f5d8a', '#2b2620'],
-      count: tier >= 9 ? 28 : 14, speed: 170 + tier * 9, size: 4.6,
+      colors: [def.color, def.color2, '#ffb703', '#ff4d6d', '#2b59ff', '#7bd932', '#ff4fa3', '#12b5a5'],
+      count: tier >= 9 ? 30 : 15, speed: 180 + tier * 9, size: 5, life: 0.56,
     });
-    const y = c.y - this.cellSize * 0.4;
-    if (res.mergeCoins > 0) fx.floatText(c.x, y, `+${formatNumber(res.mergeCoins)}`, { color: '#2b2620', size: 20 });
+    const y = c.y - this.cellSize * 0.42;
+    if (res.mergeCoins > 0) fx.floatText(c.x, y, `+${formatNumber(res.mergeCoins)}`, { color: INK, size: 20 });
     if (res.xp > 0 && !(res.levels && res.levels.length)) {
-      fx.floatText(c.x, y - 21, `+${res.xp} XP`, { color: '#2f5d8a', size: 15 });
+      fx.floatText(c.x, y - 22, `+${res.xp} XP`, { color: '#2b59ff', size: 15 });
     }
-    if (tier >= MAX_TIER) fx.confetti(90);
+    if (tier >= MAX_TIER) fx.confetti(110);
   }
 
   fxCoinsAtCenter(amount, xp = 0) {
@@ -944,9 +1238,10 @@ export class UI {
   }
 
   fxCoinsAt(x, y, amount, xp = 0) {
-    fx.burst(x, y, { colors: ['#faf5e6', '#e8b23a', '#2f5d8a', '#b3402a', '#2b2620'], count: 10, speed: 150, size: 4.5 });
-    fx.floatText(x, y, `+${formatNumber(amount)}`, { color: '#2b2620', size: 22 });
-    if (xp > 0) fx.floatText(x, y - 22, `+${xp} XP`, { color: '#2f5d8a', size: 15 });
+    fx.burst(x, y, { colors: ['#ffb703', '#fffdf7', '#ff4d6d', '#2b59ff'], count: 10, speed: 150, size: 4.5 });
+    fx.coinArc(x, y, { to: this.el.pillCoins, count: Math.min(8, Math.max(3, Math.ceil(amount / 40))) });
+    fx.floatText(x, y, `+${formatNumber(amount)}`, { color: INK, size: 22 });
+    if (xp > 0) fx.floatText(x, y - 22, `+${xp} XP`, { color: '#2b59ff', size: 15 });
   }
 
   fxOrder(orderId, amount, xp = 0) {
@@ -959,19 +1254,44 @@ export class UI {
 
   fxSell(cellIndex, amount) {
     const c = this.cellCenter(cellIndex);
-    fx.burst(c.x, c.y, { colors: ['#faf5e6', '#e8b23a', '#2f5d8a', '#b3402a', '#2b2620'], count: 9, speed: 140, size: 4.5 });
-    fx.floatText(c.x, c.y - this.cellSize * 0.3, `+${formatNumber(amount)}`, { color: '#2b2620', size: 20 });
+    fx.burst(c.x, c.y, { colors: ['#ffb703', '#fffdf7', '#ff4d6d', '#2b59ff'], count: 9, speed: 140, size: 4.5 });
+    fx.coinArc(c.x, c.y, { to: this.el.pillCoins, count: 5 });
+    fx.floatText(c.x, c.y - this.cellSize * 0.32, `+${formatNumber(amount)}`, { color: INK, size: 20 });
   }
 
-  /** Веха открытия тира: красный штамп-кольцо и сумма награды над клеткой. */
+  /** Веха открытия тира: янтарное кольцо, искры и сумма награды над клеткой. */
   fxMilestone(cellIndex, amount) {
     const c = this.cellCenter(cellIndex);
-    fx.ring(c.x, c.y, '#b3402a', 30);
-    fx.floatText(c.x, c.y - this.cellSize * 0.72, `+${formatNumber(amount)}`, { color: '#2b2620', size: 18 });
+    fx.ring(c.x, c.y, '#ffb703', 34);
+    fx.burst(c.x, c.y, { colors: CANDY, count: 22, speed: 190, size: 5.5 });
+    fx.floatText(c.x, c.y - this.cellSize * 0.72, `+${formatNumber(amount)}`, { color: INK, size: 19 });
+  }
+
+  /** Удачное (каждое 10-е) слияние: кольцо удачи пульсирует, бонус всплывает над клеткой. */
+  fxLucky(cellIndex) {
+    const c = this.cellCenter(cellIndex);
+    const st = getLuckyStatus(this.state);
+    fx.ring(c.x, c.y, '#ffb703', Math.max(32, this.cellSize * 0.7));
+    fx.burst(c.x, c.y, { colors: ['#ffb703', '#ffffff', '#ff4fa3', '#2b59ff'], count: 24, speed: 220, size: 5.5, life: 0.62 });
+    fx.floatText(c.x, c.y - this.cellSize * 0.38, `+${st.bonusCoins}`, { color: '#ffb703', size: 24 });
+    if (st.bonusEnergy > 0) {
+      fx.floatText(c.x, c.y - this.cellSize * 0.38 - 25, `+${st.bonusEnergy}`, { color: '#12b5a5', size: 18 });
+    }
+    const ring = this.el.luckyRing;
+    if (ring) {
+      ring.classList.remove('is-pop');
+      void ring.offsetWidth;
+      ring.classList.add('is-pop');
+      setTimeout(() => ring.classList.remove('is-pop'), 540);
+    }
+  }
+
+  fxNewTier() {
+    fx.confetti(120);
   }
 
   fxLevelUp() {
-    fx.confetti(80);
+    fx.confetti(90);
   }
 
   bumpGenerator() {
@@ -980,7 +1300,7 @@ export class UI {
     gen.classList.remove('bump');
     void gen.offsetWidth;
     gen.classList.add('bump');
-    setTimeout(() => gen.classList.remove('bump'), 380);
+    setTimeout(() => gen.classList.remove('bump'), 400);
   }
 
   shakeBoard() {
@@ -988,7 +1308,15 @@ export class UI {
     frame.classList.remove('shake');
     void frame.offsetWidth;
     frame.classList.add('shake');
-    setTimeout(() => frame.classList.remove('shake'), 340);
+    if (this.el.boardShake) {
+      this.el.boardShake.classList.remove('is-on');
+      void this.el.boardShake.offsetWidth;
+      this.el.boardShake.classList.add('is-on');
+    }
+    setTimeout(() => {
+      frame.classList.remove('shake');
+      this.el.boardShake?.classList.remove('is-on');
+    }, 540);
   }
 
   // ─── Тосты ───────────────────────────────────────────────────────────────
@@ -1010,11 +1338,7 @@ export class UI {
     return !!this.modal;
   }
 
-  /**
-   * @param {{ html: string, className?: string, actions?: Array<{label: string, variant?: string, icon?: string, action?: string, onClick?: Function}>, dismissible?: boolean, onOpen?: Function, onClose?: Function, kind?: string }} opts
-   */
   openModal(opts) {
-    // Если уже открыта другая модалка — закрываем без вызова цепочки (не должно случаться в штатной логике)
     if (this.modal) this._hideModal(true);
     const dismissible = opts.dismissible !== false;
     const actions = opts.actions || [];
@@ -1022,16 +1346,18 @@ export class UI {
       ? `<div class="modal-actions">${actions.map((a, i) =>
           `<button class="btn ${a.variant || 'btn-primary'}" type="button" data-modal-action="${i}">${a.icon ? uiIcon(a.icon) : ''}<span>${a.label}</span></button>`).join('')}</div>`
       : '';
+    const kind = opts.kind || 'modal';
     const root = this.el.modalRoot;
-    root.innerHTML = `<div class="modal ${opts.className || ''}" role="dialog" aria-modal="true">
-      ${dismissible ? `<button class="modal-x" type="button" aria-label="${t('common.close')}"><span>${uiIcon('close')}</span></button>` : ''}
+    root.innerHTML = `<div class="modal ${opts.className || ''} modal-kind-${kind}" role="dialog" aria-modal="true">
+      ${dismissible ? `<button class="modal-x" type="button" aria-label="${t('common.close')}" title="${t('common.close')}"><span>${uiIcon('close')}</span></button>` : ''}
       ${opts.html}
       ${actionsHtml}
     </div>`;
     root.hidden = false;
-    this.modal = { options: opts, actions, dismissible, kind: opts.kind || '' };
+    this.modal = { options: opts, actions, dismissible, kind };
     this.el.hintBubble.hidden = true;
-    this.handlers.onModalOpen?.(opts.kind || 'modal');
+    this.el.app.classList.remove('panel-open');
+    this.handlers.onModalOpen?.(kind);
     opts.onOpen?.();
   }
 
@@ -1065,11 +1391,37 @@ export class UI {
 
   // Конкретные модалки ──────────────────────────────────────────────────────
 
+  /** «Пока тебя не было»: сводка возвращения после ≥30 минут отсутствия. */
+  showWelcome(summary) {
+    const s = this.state;
+    const stage = getMascotStage(s.brainLevel);
+    const goal = summary.goal || nextGoal(s);
+    const gi = this._goalInfo(goal);
+    const rows = [
+      `<div class="welcome-row"><span class="w-ico">${uiIcon('bolt')}</span><span>${summary.energyGained > 0 ? t('welcome.energy', { n: summary.energyGained }) : t('welcome.energyFull')}</span></div>`,
+      `<div class="welcome-row"><span class="w-ico">${uiIcon('orders')}</span><span>${t('welcome.orders', { n: summary.readyOrders })}</span></div>`,
+      `<div class="welcome-row"><span class="w-ico">${gi.icon}</span><span>${t('welcome.goal', { title: gi.title, left: gi.left || t('goal.complete') })}</span></div>`,
+    ].join('');
+    const html = `
+      <div class="welcome">
+        <div class="welcome-ico mascot" data-mood="happy" aria-hidden="true">${mascotGlyph(stage)}</div>
+        <h2 class="modal-title">${t('welcome.title')}</h2>
+        <div class="welcome-away">${uiIcon('clock')}<span>${t('welcome.away', { time: formatPlayTime(summary.awayMs / 1000) })}</span></div>
+        <div class="welcome-list">${rows}</div>
+      </div>`;
+    this.openModal({
+      kind: 'welcome',
+      html,
+      className: 'welcome-modal',
+      dismissible: false,
+      actions: [{ label: t('welcome.continue'), variant: 'btn-primary', icon: 'check', onClick: () => {} }],
+    });
+  }
+
   showLevelUp(level, rewardCoins, onClose) {
     const bonus = Math.round((brainCoinMult(level) - 1) * 100);
     const html = `
       <div class="levelup">
-        <div class="modal-kicker">${t('modal.levelup.kicker')}</div>
         <div class="levelup-brain">${brainGlyph()}</div>
         <h2 class="levelup-title">${level >= BRAIN_MAX_LEVEL ? t('modal.levelup.max') : t('modal.levelup.title')}</h2>
         <div class="levelup-level">${uiIcon('star')} ${t('modal.levelup.level', { level })}</div>
@@ -1118,14 +1470,13 @@ export class UI {
     const steps = [1, 2, 3, 4].map((n) =>
       `<div class="help-step"><div class="help-num">${n}</div><div><h3>${t(`modal.help.s${n}.title`)}</h3><p>${t(`modal.help.s${n}.text`)}</p></div></div>`).join('');
     const html = `
-      <div class="modal-kicker">${t('modal.help.kicker')}</div>
       <h2 class="modal-title">${t('modal.help.title')}</h2>
       ${steps}
       <p class="help-tip">${t('modal.help.tip')}</p>
       <div class="help-footer">
         <button class="btn btn-danger btn-sm" type="button" id="btnResetProgress">${t('modal.help.reset')}</button>
       </div>
-      <div class="help-version">НейроЭволюция v${version}</div>`;
+      <div class="help-version">${t('app.title')} v${version}</div>`;
     this.openModal({
       kind: 'help',
       html,
@@ -1143,7 +1494,7 @@ export class UI {
   showResetConfirm(onConfirm) {
     this.openModal({
       kind: 'reset',
-      html: `<div class="modal-ico red">${uiIcon('info')}</div>
+      html: `<div class="modal-ico">${uiIcon('info')}</div>
         <h2 class="modal-title">${t('reset.confirm')}</h2>
         <p class="modal-text">${t('modal.help.resetConfirm')}</p>`,
       actions: [
@@ -1154,15 +1505,12 @@ export class UI {
   }
 
   showSingularity({ count = 1 } = {}) {
-    const def = ITEM_BY_TIER[MAX_TIER];
     // Запускаем до openModal: открытие модалки ставит паузу звуку и FX.
     audio.play('singularity');
     fx.confetti(140);
     const html = `
       <div class="singularity">
-        <div class="modal-kicker">${t('modal.singularity.kicker')}</div>
         <div class="singularity-orb-wrap">
-          <span class="singularity-ring"></span>
           <div class="singularity-orb">${itemGlyph(MAX_TIER)}</div>
         </div>
         <h2 class="singularity-title">${t('modal.singularity.title')}</h2>
@@ -1198,7 +1546,6 @@ export class UI {
     }
     const def = ITEM_BY_TIER[initial];
     const html = `
-      <div class="modal-kicker">${t('collection.kicker')}</div>
       <h2 class="modal-title">${t('collection.title')}</h2>
       <p class="evo-sub">${t('collection.subtitle', { n: found, total: MAX_TIER })}</p>
       <div class="evo-progress"><i style="width:${((found / MAX_TIER) * 100).toFixed(1)}%"></i></div>
@@ -1277,7 +1624,6 @@ export class UI {
       </div>`;
     }).join('');
     const html = `
-      <div class="modal-kicker">${t('stats.kicker')}</div>
       <h2 class="modal-title">${t('stats.title')}</h2>
       <p class="stats-sub">${t('stats.subtitle')}</p>
       <div class="stats-grid">${cards}${maxCard}</div>
@@ -1287,25 +1633,27 @@ export class UI {
           <span class="lvl-badge gold">${claimed.size}/${MILESTONE_TIERS.length}</span>
         </div>
         <div class="ms-grid">${chips}</div>
-        <p class="modal-note">${t('stats.msHint')}</p>
       </div>`;
     this.openModal({ kind: 'stats', html, className: 'stats-modal' });
   }
 
-  /** Панель достижений с прогрессом и наградами. */
+  /** Панель достижений с прогрессом, наградами и лентой NEW для новых записей. */
   showAchievements() {
     const s = this.state;
     const unlocked = new Set(s.achievements || []);
+    const seen = new Set(Array.isArray(s.achSeen) ? s.achSeen : []);
     const doneCount = ACHIEVEMENTS.reduce((n, a) => n + (unlocked.has(a.id) ? 1 : 0), 0);
     const rows = ACHIEVEMENTS.map((a) => {
       const done = unlocked.has(a.id);
+      const fresh = done && !seen.has(a.id);
       const cur = achievementProgress(s, a);
       const pct = Math.min(100, (cur / a.target) * 100);
       const fmt = (v) => (a.metric === 'playSec' ? formatPlayTime(v) : formatNumber(Math.floor(v)));
       const progress = done
-        ? `<span class="ach-done-tag">${uiIcon('check')}${t('ach.doneStamp')}</span>`
+        ? `<span class="ach-done-tag">${uiIcon('check')}${t('ach.done')}</span>`
         : `${fmt(cur)} / ${fmt(a.target)}`;
-      return `<div class="ach-item${done ? ' is-done' : ' is-locked'}">
+      return `<div class="ach-item${done ? ' is-done' : ' is-locked'}${fresh ? ' is-new' : ''}">
+        ${fresh ? `<span class="ach-new">${t('ach.new')}</span>` : ''}
         ${achIcon(a)}
         <div class="ach-main">
           <div class="ach-name">${t(`ach.${a.id}.title`)}</div>
@@ -1319,12 +1667,19 @@ export class UI {
       </div>`;
     }).join('');
     const html = `
-      <div class="modal-kicker">${t('ach.kicker')}</div>
       <h2 class="modal-title">${t('ach.title')}</h2>
       <p class="stats-sub">${t('ach.subtitle', { n: doneCount, total: ACHIEVEMENTS.length })}</p>
       <div class="evo-progress"><i style="width:${((doneCount / ACHIEVEMENTS.length) * 100).toFixed(1)}%"></i></div>
       <div class="ach-list">${rows}</div>`;
-    this.openModal({ kind: 'achievements', html, className: 'ach-modal' });
+    this.openModal({
+      kind: 'achievements',
+      html,
+      className: 'ach-modal',
+      onOpen: () => {
+        // Лента NEW видна при первом открытии, затем достижения считаются просмотренными.
+        if (markAchievementsSeen(s) > 0) this.handlers.onAchievementsSeen?.();
+      },
+    });
   }
 
   /** Ежедневная награда: 7 клеток цикла, серия и кнопка получения. */
@@ -1335,18 +1690,19 @@ export class UI {
       const d = i + 1;
       const done = d <= status.daysDone;
       const today = d === status.day && !done;
-      const cls = 'daily-cell' + (done ? ' is-done' : today ? ' is-today' : ' is-locked');
-      const dayLabel = t('daily.day', { n: d });
+      const prize = i === DAILY_REWARDS.length - 1;
+      const cls = 'daily-cell' + (prize ? ' is-prize' : '') + (done ? ' is-done' : today ? ' is-today' : ' is-locked');
+      const dayLabel = prize ? t('daily.day7') : t('daily.day', { n: d });
+      const icon = prize ? itemGlyph(MAX_TIER) : uiIcon(done ? 'check' : 'coin');
       return `<div class="${cls}" title="${escapeHtml(dayLabel)}" aria-label="${escapeHtml(dayLabel)}">
-        <span class="daily-day">${t('daily.dayShort', { n: d })}</span>
-        <span class="daily-ico">${uiIcon(done ? 'check' : 'coin')}</span>
+        <span class="daily-day">${prize ? t('daily.day7Short') : t('daily.dayShort', { n: d })}</span>
+        <span class="daily-ico">${icon}</span>
         <span class="daily-reward">${formatNumber(reward)}</span>
       </div>`;
     }).join('');
     const html = `
       <div class="daily-head">
         <div class="daily-gift">${uiIcon('gift')}</div>
-        <div class="modal-kicker">${t('daily.kicker')}</div>
         <h2 class="modal-title">${t('daily.title')}</h2>
         <p class="stats-sub">${status.canClaim ? t('daily.subtitleReady') : t('daily.subtitleDone')}</p>
         ${status.streak > 0 ? `<div class="daily-streak">${uiIcon('flame')}<span>${t('daily.streak', { n: status.streak })}</span></div>` : ''}
@@ -1374,7 +1730,6 @@ export class UI {
       ? t('prestige.gainReady', { gain, level: s.brainLevel })
       : t('prestige.gainLocked', { min: PRESTIGE_MIN_BRAIN_LEVEL, level: s.brainLevel });
     const html = `
-      <div class="modal-kicker">${t('prestige.kicker')}</div>
       <h2 class="modal-title">${t('prestige.title')}</h2>
       <p class="stats-sub">${t('prestige.subtitle')}</p>
       <div class="prestige-head">
@@ -1385,7 +1740,7 @@ export class UI {
           <div class="prestige-stat"><span>${t('prestige.runs')}</span><b>${formatNumber(runs)}</b></div>
         </div>
       </div>
-      <div class="prestige-gain${gain > 0 ? ' is-ready' : ''}">${gain > 0 ? `<span class="prestige-stamp">${t('prestige.stamp')}</span> ` : ''}${gainText}</div>
+      <div class="prestige-gain${gain > 0 ? ' is-ready' : ''}">${gainText}</div>
       <ul class="prestige-rules">
         <li>${t('prestige.ruleBonus', { percent: perPoint, bonus })}</li>
         <li>${t('prestige.ruleReset')}</li>
@@ -1412,8 +1767,7 @@ export class UI {
     const total = points + gain;
     const bonus = Math.round(total * PRESTIGE_COIN_BONUS_PER_POINT * 100);
     const html = `
-      <div class="modal-kicker">${t('prestige.kicker')}</div>
-      <div class="modal-ico red">${uiIcon('prestige')}</div>
+      <div class="modal-ico">${uiIcon('prestige')}</div>
       <h2 class="modal-title">${t('prestige.confirmTitle')}</h2>
       <p class="modal-text">${t('prestige.confirmText', { gain, total, bonus })}</p>`;
     this.openModal({
@@ -1434,8 +1788,7 @@ export class UI {
     this._lbOpen = true;
     this.openModal({
       kind: 'leaderboard',
-      html: `<div class="modal-kicker">${t('modal.leaderboard.kicker')}</div>
-        <h2 class="modal-title">${t('modal.leaderboard.title')}</h2>
+      html: `<h2 class="modal-title">${t('modal.leaderboard.title')}</h2>
         <div id="lbBody" class="lb-state"><div class="spinner"></div>${t('modal.leaderboard.loading')}</div>`,
       onClose: () => { this._lbOpen = false; },
     });
@@ -1478,7 +1831,7 @@ export class UI {
   }
 }
 
-/** Иконка достижения: предмет в цветной плитке или UI-иконка в розетке-печати. */
+/** Иконка достижения: предмет в цветной плитке или UI-иконка в жёлтой розетке. */
 function achIcon(ach) {
   const [kind, value] = String(ach.icon || '').split(':');
   if (kind === 'tier') {

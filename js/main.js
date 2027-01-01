@@ -8,9 +8,9 @@ import {
   createRng, createInitialState, sanitizeState, applyEnergyRegen, energyNextInMs, getMaxEnergy,
   trySpawn, tryMove, sellItem, upgradeGenerator, buyEnergy, grantAdEnergy, claimOrder, doubleOrder,
   replaceOrder, expireClaimedOrders, getLeaderboardScore, checkAchievements, claimDailyReward, getDailyStatus,
-  prestigeReset,
+  prestigeReset, shouldShowReturnSummary, getReturnSummary,
 } from './logic.js';
-import { setLang, t, formatNumber, itemName } from './i18n.js';
+import { setLang, getLang, t, formatNumber, itemName } from './i18n.js';
 import { sdk } from './sdk.js';
 import { audio } from './audio.js';
 import { fx } from './fx.js';
@@ -47,6 +47,7 @@ function applyPauseState() {
   audio.setPaused(paused);
   fx.setPaused(paused);
   ambient.setPaused(paused);
+  ui?.setPaused?.(paused);
   if (paused) {
     if (gameplayRunning) {
       sdk.gameplayStop();
@@ -103,6 +104,7 @@ function saveLocal() {
 function commit() {
   if (!state) return;
   state.updatedAt = Date.now();
+  state.lastSeenAt = state.updatedAt;
   saveLocal();
   scheduleCloudSave();
 }
@@ -218,6 +220,8 @@ function notifyMilestones(milestones, cellIndex) {
     ui.toast(t('toast.milestones', { n: milestones.length, coins: formatNumber(total) }), 'success', 3200);
   }
   if (cellIndex != null) ui.fxMilestone(cellIndex, total);
+  ui.setMascotMood('happy');
+  ui.sayMascot('newTier');
   return true;
 }
 
@@ -230,6 +234,8 @@ function notifyAchievements(unlocked) {
   } else {
     ui.toast(t('toast.achievements', { n: unlocked.length, coins: formatNumber(total) }), 'success', 3200);
   }
+  ui.setMascotMood('happy');
+  ui.sayMascot('ach');
   return true;
 }
 
@@ -263,7 +269,11 @@ function onSpawn() {
   haptic(6);
   const hasMs = notifyMilestones(res.milestones, res.cell);
   if (state.maxTier > prevMax && state.maxTier < MAX_TIER && !hasMs) {
+    ui.fxNewTier();
+    audio.play('jingle');
     ui.toast(t('toast.newTech', { name: itemName(state.maxTier) }), 'success', 2600);
+    ui.setMascotMood('wow');
+    ui.sayMascot('newTier');
   }
   notifyAchievements(res.achievements);
   commit();
@@ -293,15 +303,30 @@ function onMove(from, to) {
     ui.fxMerge(res.to, res.newTier, res);
     audio.play('merge', { tier: res.newTier });
     haptic(res.newTier >= 8 ? 22 : 9);
+    ui.setMascotMood('happy');
+    ui.sayMascot('merge');
+    if (res.lucky && res.lucky.triggered) {
+      ui.fxLucky(res.to);
+      ui.bumpCoins();
+      audio.play('lucky');
+      ui.toast(res.lucky.energy > 0
+        ? t('toast.lucky', { coins: res.lucky.coins, energy: res.lucky.energy })
+        : t('toast.luckyFull', { coins: res.lucky.coins }), 'success', 3000);
+    }
     commit();
     const msHit = res.milestones && res.milestones.some((m) => m.tier === res.newTier);
     if (state.maxTier > prevMax && res.newTier < MAX_TIER && !msHit) {
+      ui.fxNewTier();
+      audio.play('jingle');
       ui.toast(t('toast.newTech', { name: itemName(res.newTier) }), 'success', 2600);
+      ui.setMascotMood('wow');
+      ui.sayMascot('newTier');
     }
     notifyMilestones(res.milestones, res.to);
     notifyAchievements(res.achievements);
     if (res.newTier === MAX_TIER) {
       ui.showSingularity({ count: state.stats.singularity });
+      ui.setMascotMood('wow');
     }
     if (res.levels.length) queueLevelUps(res.levels);
   } else if (res.action === 'swap') {
@@ -353,8 +378,9 @@ function onUpgradeGenerator() {
   ui.bumpGenerator();
   audio.play('buy');
   const c = fx.constructor.centerOf(ui.cells[17]);
-  fx.ring(c.x, c.y, '#2f5d8a', 36);
-  fx.burst(c.x, c.y, { colors: ['#faf5e6', '#e8b23a', '#b3402a', '#2f5d8a', '#2b2620'], count: 14, speed: 150, size: 4.5 });
+  fx.ring(c.x, c.y, '#2b59ff', 38);
+  fx.burst(c.x, c.y, { colors: ['#2b59ff', '#ffb703', '#ff4d6d', '#7bd932', '#ff4fa3', '#12b5a5', '#fffdf7'], count: 16, speed: 160, size: 5 });
+  ui.setMascotMood('happy');
   ui.toast(t('toast.generatorUp', { level: res.level }), 'success');
   notifyAchievements(res.achievements);
   commit();
@@ -374,8 +400,9 @@ function onBuyEnergy() {
   ui.bumpCoins();
   ui.renderAll();
   const c = fx.constructor.centerOf(ui.el.pillEnergy);
-  fx.burst(c.x, c.y, { colors: ['#faf5e6', '#2f5d8a', '#e8b23a', '#b3402a'], count: 10, speed: 130, size: 4 });
-  fx.floatText(c.x, c.y - 10, `+${res.energy}`, { color: '#2f5d8a', size: 18 });
+  fx.ring(c.x, c.y, '#12b5a5', 30);
+  fx.burst(c.x, c.y, { colors: ['#12b5a5', '#2b59ff', '#ffb703', '#7bd932', '#fffdf7'], count: 12, speed: 140, size: 4.5 });
+  fx.floatText(c.x, c.y - 10, `+${res.energy}`, { color: '#2b59ff', size: 18 });
   ui.toast(t('toast.energyBought'), 'success');
   commit();
 }
@@ -398,8 +425,9 @@ async function onAdEnergy() {
     ui.renderAll();
     if (gained > 0) {
       const c = fx.constructor.centerOf(ui.el.pillEnergy);
-      fx.burst(c.x, c.y, { colors: ['#faf5e6', '#2f5d8a', '#e8b23a', '#b3402a'], count: 12, speed: 140, size: 4.2 });
-      fx.floatText(c.x, c.y - 10, `+${gained}`, { color: '#2f5d8a', size: 19 });
+      fx.ring(c.x, c.y, '#12b5a5', 32);
+      fx.burst(c.x, c.y, { colors: ['#12b5a5', '#2b59ff', '#ffb703', '#7bd932', '#fffdf7'], count: 14, speed: 150, size: 4.5 });
+      fx.floatText(c.x, c.y - 10, `+${gained}`, { color: '#2b59ff', size: 19 });
       ui.toast(t('toast.adEnergyGot', { n: gained }), 'success');
     } else {
       ui.toast(t('toast.energyFull'), 'info');
@@ -428,6 +456,7 @@ function onClaimOrder(orderId) {
   ui.bumpCoins();
   audio.play('order');
   haptic(12);
+  ui.setMascotMood('happy');
   ui.toast(t('toast.orderDone', { coins: formatNumber(res.coins), xp: res.xp }), 'success');
   notifyAchievements(res.achievements);
   commit();
@@ -463,6 +492,7 @@ async function onDoubleOrder(orderId) {
     ui.bumpCoins();
     audio.play('adReward');
     haptic(14);
+    ui.setMascotMood('happy');
     ui.toast(t('toast.orderDoubled', { coins: formatNumber(r.coins) }), 'success');
     notifyAchievements(unlocked);
     commit();
@@ -504,9 +534,20 @@ function onToggleSound() {
   audio.setMuted(!state.settings.sound);
   if (state.settings.sound) {
     audio.play('click');
+    ui.pulseSound();
   }
   ui.renderHud();
   commit();
+}
+
+function onToggleLang() {
+  if (isPaused() || ui.isModalOpen) return;
+  const next = getLang() === 'ru' ? 'en' : 'ru';
+  setLang(next);
+  audio.play('language');
+  ui.applyStaticTexts();
+  ui.renderAll();
+  ui.toast(t('language.changed', { lang: next === 'ru' ? 'Русский' : 'English' }), 'info', 2200);
 }
 
 function onOpenHelp() {
@@ -557,8 +598,9 @@ function onPrestigeReset() {
   clearTimeout(levelUpTimer);
   ui.clearSelection();
   ui.renderAll();
-  audio.play('levelup');
-  fx.confetti(80);
+  audio.play('jingle');
+  fx.confetti(140);
+  ui.setMascotMood('wow');
   ui.toast(t('toast.prestigeDone', {
     gain: res.gain, points: res.points, bonus: res.bonusPercent,
   }), 'success', 3400);
@@ -576,6 +618,9 @@ function onClaimDaily() {
   }
   ui.renderAll();
   ui.bumpCoins();
+  audio.play('bonus');
+  fx.confetti(70);
+  ui.setMascotMood('happy');
   ui.toast(t('toast.dailyClaimed', { day: res.day, coins: formatNumber(res.reward) }), 'success', 3000);
   notifyAchievements(res.achievements);
   commit();
@@ -620,6 +665,7 @@ const handlers = {
   onDoubleOrder,
   onRefreshOrder,
   onToggleSound,
+  onToggleLang,
   onOpenHelp,
   onOpenCollection,
   onOpenStats,
@@ -633,17 +679,28 @@ const handlers = {
   onCoinPill: () => {},
   onModalOpen: () => pause('modal'),
   onModalClose: onModalClosed,
+  onAchievementsSeen: () => {
+    ui.renderHud();
+    ui.renderBrain();
+    commit();
+  },
 };
 
 // ─── Игровой цикл ────────────────────────────────────────────────────────────
 
 let lastTickAt = Date.now();
+let lastSeenBeat = Date.now();
 
 function gameTick() {
   if (!state || document.hidden) return;
   const now = Date.now();
   const dt = Math.min(2, Math.max(0, (now - lastTickAt) / 1000));
   lastTickAt = now;
+  // Отметка присутствия: пока вкладка открыта, отсутствием это не считается.
+  if (now - lastSeenBeat >= 30_000) {
+    lastSeenBeat = now;
+    state.lastSeenAt = now;
+  }
 
   if (!isPaused()) {
     state.stats.playSec += dt;
@@ -781,16 +838,20 @@ async function boot() {
     hadLocalSave = !!local;
     let offlineGain = 0;
     let offlineElapsed = 0;
+    let returnSummary = null;
     if (local) {
       state = local;
       const before = state.energy;
       applyEnergyRegen(state, now);
       offlineGain = state.energy - before;
-      offlineElapsed = now - (Number(rawLocal.updatedAt) || now);
+      const lastSeen = Number(state.lastSeenAt) || Number(state.updatedAt) || now;
+      offlineElapsed = Math.max(0, now - lastSeen);
+      returnSummary = getReturnSummary(state, offlineElapsed, offlineGain);
     } else {
       state = createInitialState(now, rng);
       state.updatedAt = now;
     }
+    const showWelcome = !!(returnSummary && returnSummary.show && hadLocalSave);
     audio.setMuted(state.settings.sound === false);
 
     // 3. UI и живой нейронный фон.
@@ -805,12 +866,15 @@ async function boot() {
 
     // 4. Игра готова к взаимодействию — сообщаем платформе.
     sdk.ready();
-    if (getDailyStatus(state, Date.now()).canClaim) ui.showDaily();
+    // Сводка возвращения важнее автопоказа подарка дня: она не должна открываться поверх.
+    if (showWelcome) ui.showWelcome(returnSummary);
+    else if (getDailyStatus(state, Date.now()).canClaim) ui.showDaily();
     applyPauseState();
     saveLocal();
+    lastSeenBeat = Date.now();
     setInterval(gameTick, 250);
 
-    if (offlineGain > 0 && offlineElapsed > 30_000) {
+    if (!showWelcome && offlineGain > 0 && offlineElapsed > 30_000) {
       setTimeout(() => ui.toast(t('toast.offlineEnergy', { n: offlineGain }), 'success', 3000), 500);
     }
 
@@ -837,6 +901,40 @@ async function boot() {
       getSdkLog: () => sdk._log.slice(),
       isPaused: () => isPaused(),
       sdk,
+      ui,
+      /** Открыть любую модалку для QA-скриншотов. */
+      openModal: (kind) => {
+        if (!ui || !state) return false;
+        if (ui.isModalOpen) ui.closeModal();
+        const now = Date.now();
+        if (kind === 'ach' || kind === 'achievements') ui.showAchievements();
+        else if (kind === 'collection' || kind === 'evo') ui.openCollection();
+        else if (kind === 'stats') ui.showStats();
+        else if (kind === 'daily') ui.showDaily();
+        else if (kind === 'prestige') ui.showPrestige();
+        else if (kind === 'prestige-confirm') ui.showPrestigeConfirm();
+        else if (kind === 'help') ui.showHelp({ version: APP_VERSION, onReset: resetProgress });
+        else if (kind === 'reset') ui.showResetConfirm(() => {});
+        else if (kind === 'leaderboard') {
+          ui.openLeaderboard();
+          sdk.getLeaderboard().then((r) => ui.renderLeaderboard(r, getLeaderboardScore(state)));
+        } else if (kind === 'noenergy') {
+          ui.showNoEnergy({ nextInMs: energyNextInMs(state, now), onAd: onAdEnergy, onBuy: onBuyEnergy });
+        } else if (kind === 'full') ui.showBoardFull();
+        else if (kind === 'levelup') ui.showLevelUp(Math.min(state.brainLevel + 1, 99), 100);
+        else if (kind === 'singularity') ui.showSingularity({ count: 1 });
+        else if (kind === 'welcome') ui.showWelcome(getReturnSummary(state, 31 * 60 * 1000, 3));
+        else return false;
+        return true;
+      },
+      /** Показать сводку возвращения с заданным временем отсутствия (мс). */
+      showWelcomeFor: (ms) => {
+        if (!ui || !state) return null;
+        const summary = getReturnSummary(state, Math.max(0, Number(ms) || 0), 0);
+        if (ui.isModalOpen) ui.closeModal();
+        ui.showWelcome(summary);
+        return summary;
+      },
     };
   } catch (e) {
     console.error('[NeuroEvolution] boot failed:', e);
@@ -853,19 +951,27 @@ function onVisibilityChange() {
   if (!state) return;
   if (document.hidden) {
     hiddenAt = Date.now();
+    state.lastSeenAt = hiddenAt;
     pause('hidden');
     // Требование 1.9: сохраняем прогресс при сворачивании/смене ориентации.
     flushSave();
   } else {
-    resume('hidden');
     const now = Date.now();
+    const awayMs = hiddenAt ? Math.max(0, now - hiddenAt) : 0;
+    hiddenAt = 0;
+    lastSeenBeat = now;
     const before = state.energy;
+    resume('hidden');
     applyEnergyRegen(state, now);
     const gained = state.energy - before;
     lastTickAt = now;
     ui.renderAll();
     ui.tick(now);
-    if (gained > 0 && hiddenAt && now - hiddenAt > 15_000) {
+    const summary = getReturnSummary(state, awayMs, gained);
+    if (summary.show && !ui.isModalOpen) {
+      ui.showWelcome(summary);
+      flushSave();
+    } else if (!summary.show && gained > 0 && awayMs > 15_000) {
       ui.toast(t('toast.offlineEnergy', { n: gained }), 'success');
     }
   }

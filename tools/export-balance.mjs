@@ -16,6 +16,8 @@ import {
   LEADERBOARD_NAME, SAVE_FLUSH_DEBOUNCE_MS, generatorConfig, ITEM_BY_TIER,
   MILESTONE_REWARDS, MILESTONE_TIERS, ACHIEVEMENTS, DAILY_REWARDS, DAILY_CYCLE_DAYS,
   PRESTIGE_MIN_BRAIN_LEVEL, PRESTIGE_LEVELS_PER_POINT, PRESTIGE_COIN_BONUS_PER_POINT,
+  LUCKY_EVERY, LUCKY_COIN_BONUS, LUCKY_ENERGY_BONUS, RETURN_THRESHOLD_MS,
+  MASCOT_STAGE_LEVELS, MASCOT_STAGES,
 } from '../js/config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -129,7 +131,7 @@ const balance = {
       points: Math.floor((level - PRESTIGE_MIN_BRAIN_LEVEL) / PRESTIGE_LEVELS_PER_POINT) + 1,
     })),
     resetsRun: ['coins', 'generatorLevel', 'brainLevel', 'brainXp', 'runMaxTier', 'board', 'orders', 'energy'],
-    keepsMeta: ['prestige', 'maxTier', 'milestones', 'achievements', 'stats', 'daily', 'tutorial', 'settings'],
+    keepsMeta: ['prestige', 'maxTier', 'milestones', 'achievements', 'achSeen', 'stats', 'daily', 'tutorial', 'settings'],
     saveField: 'prestige: { points, runs }; stats.bestBrainLevel; runMaxTier',
   },
   generator: { levels: generatorTable, maxLevel: MAX_GENERATOR_LEVEL },
@@ -142,6 +144,24 @@ const balance = {
     tierWeightsWithinTop3: 'top: 0.5, top-1: 0.3, top-2: 0.2',
     topTierSource: 'до первого престижа — max(maxTier, runMaxTier); после — runMaxTier',
     table: ordersTable,
+  },
+  retention: {
+    luckyMerge: {
+      note: 'Каждое N-е слияние даёт бонус монетами и +1 энергией (энергия только если шкала не полна).',
+      every: LUCKY_EVERY,
+      coinBonus: LUCKY_COIN_BONUS,
+      energyBonus: LUCKY_ENERGY_BONUS,
+      expectedCoinsPerMerge: Math.round((LUCKY_COIN_BONUS / LUCKY_EVERY) * 100) / 100,
+    },
+    returnSummaryThresholdMs: RETURN_THRESHOLD_MS,
+    returnSummaryNote: 'После отсутствия ≥30 минут показывается сводка «Пока тебя не было» (энергия, готовые заказы, цель).',
+    mascot: {
+      name: 'Битик',
+      stages: MASCOT_STAGES,
+      stageBrainLevels: MASCOT_STAGE_LEVELS,
+      speechThrottleMs: 40_000,
+    },
+    saveFields: ['achSeen (массив id просмотренных достижений)', 'lastSeenAt (timestamp последнего присутствия)'],
   },
   ads: {
     fullscreenCooldownMs: FULLSCREEN_AD_COOLDOWN_MS,
