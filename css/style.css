@@ -157,13 +157,17 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--cobalt
 
 /* ─── HUD ────────────────────────────────────────────────────────────────── */
 .hud {
+  --mascot-size: 54px;
   grid-area: hud;
   position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "brand stats actions mascot";
+  grid-template-rows: auto 18px;
+  grid-template-areas:
+    "brand stats actions mascot"
+    "speech speech speech speech";
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   min-width: 0;
   padding: 6px 10px;
   background: var(--surface);
@@ -255,12 +259,11 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--cobalt
 .lang-btn .icon-btn-ico { width: 22px; height: 22px; }
 .lang-label { font-size: 12px; font-weight: 900; letter-spacing: 0.04em; }
 
-/* Маскот «Битик» в углу HUD; пузырь — overlay внутри его контейнера */
+/* Маскот «Битик» в углу HUD */
 .mascot-wrap {
   grid-area: mascot;
-  position: relative;
-  width: 54px;
-  height: 54px;
+  width: var(--mascot-size);
+  height: var(--mascot-size);
   flex: none;
 }
 .mascot {
@@ -374,39 +377,49 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--cobalt
   white-space: nowrap;
 }
 
-.mascot-bubble {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 20;
-  width: max-content;
-  max-width: 240px;
-  padding: 4px 12px;
-  border: var(--line);
-  border-radius: var(--radius-sm);
+/* Единый баббл-чип маскота: слот в HUD зарезервирован постоянно */
+.mascot-chip {
+  grid-area: speech;
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 18px;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
   background: var(--overlay);
   box-shadow: var(--shadow-sm);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
-  line-height: 1.15;
-  text-align: center;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: visible;
   pointer-events: none;
-  animation: bubble-pop 0.28s var(--spring);
+  opacity: 1;
 }
-.mascot-bubble::after {
+.mascot-chip.is-empty { opacity: 0; }
+.mascot-chip-text {
+  display: block;
+  width: 100%;
+  height: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mascot-chip::after {
   content: "";
   position: absolute;
-  right: var(--bubble-arrow-right, 24px);
-  top: -7px;
-  width: 13px;
-  height: 13px;
+  top: -3px;
+  right: calc(var(--mascot-size) / 2 - 4px);
+  width: 8px;
+  height: 8px;
   background: var(--overlay);
-  border-left: var(--line);
-  border-top: var(--line);
+  border-left: 2px solid var(--ink);
+  border-top: 2px solid var(--ink);
   transform: rotate(45deg);
-  border-radius: 3px 0 0 0;
+  border-radius: 2px 0 0 0;
 }
-.mascot-ticker { display: none; }
 
 /* ─── Поле ───────────────────────────────────────────────────────────────── */
 .stage {
@@ -608,7 +621,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--cobalt
 /* Во время паузы (модалка, реклама, скрытая вкладка) анимации замирают */
 body.is-paused .mascot-svg,
 body.is-paused .mascot-svg *,
-body.is-paused .mascot-bubble,
+body.is-paused .mascot-chip,
 body.is-paused .board-frame,
 body.is-paused .board-shake,
 body.is-paused .tile,
@@ -621,14 +634,13 @@ body.is-paused .pill-coins { animation-play-state: paused !important; }
 /* ─── Адаптив: компактный десктоп и портретная раскладка ─────────────────── */
 @media (max-width: 1080px) {
   .app { grid-template-columns: minmax(176px, 216px) minmax(0, 1fr) minmax(176px, 224px); gap: 8px 10px; padding: calc(8px + var(--safe-top)) calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left)); }
-  .hud { gap: 6px; padding: 4px 8px; }
+  .hud { --mascot-size: 46px; gap: 4px 6px; padding: 4px 8px; }
   .brand-name { display: none; }
   .hud-btn-label { font-size: 9px; }
   .icon-btn { padding: 3px 5px; border-radius: 12px; }
   .icon-btn-ico { width: 22px; height: 22px; }
   .pill { font-size: 14px; padding: 3px 8px 3px 6px; gap: 4px; }
   .pill-ico { width: 21px; height: 21px; }
-  .mascot-wrap { width: 46px; height: 46px; }
   .lucky-pill { display: none; }
   .goal-bar { padding: 4px 8px 4px 6px; }
   .topline { min-height: 44px; }
@@ -649,9 +661,12 @@ body.is-paused .pill-coins { animation-play-state: paused !important; }
     padding: calc(5px + var(--safe-top)) calc(8px + var(--safe-right)) calc(5px + var(--safe-bottom)) calc(8px + var(--safe-left));
   }
   .hud {
+    --mascot-size: 44px;
     grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto 18px auto;
     grid-template-areas:
       "brand actions mascot"
+      "speech speech speech"
       "stats stats stats";
     gap: 4px 5px;
     padding: 4px 6px;
@@ -675,7 +690,6 @@ body.is-paused .pill-coins { animation-play-state: paused !important; }
   .hud-btn-label { font-size: 9px; }
   .lang-btn { padding: 4px 5px; gap: 3px; }
   .lang-label { font-size: 11px; }
-  .mascot-wrap { width: 44px; height: 44px; }
   .topline { min-height: 40px; gap: 5px; }
   .goal-bar { border-radius: 14px; padding: 3px 6px 3px 5px; gap: 5px; }
   .goal-label { display: none; }
@@ -685,8 +699,6 @@ body.is-paused .pill-coins { animation-play-state: paused !important; }
   .goal-left { font-size: 10px; padding: 2px 5px; }
   .lucky-ring { width: 40px; height: 40px; }
   .lucky-ring-in { width: 24px; height: 24px; font-size: 11px; }
-  .mascot-bubble { font-size: 12px; padding: 3px 10px; }
-  .mascot-bubble::after { right: var(--bubble-arrow-right, 18px); }
   .stage { gap: 5px; }
   .board-frame { padding: 5px; border-radius: 18px; }
   .board { gap: 3px; }
@@ -709,11 +721,12 @@ body.is-paused .pill-coins { animation-play-state: paused !important; }
 @media (max-height: 420px) and (orientation: landscape) {
   .app { gap: 2px 8px; padding: calc(3px + var(--safe-top)) calc(8px + var(--safe-right)) calc(3px + var(--safe-bottom)) calc(8px + var(--safe-left)); }
   .hud {
+    --mascot-size: 44px;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     grid-template-rows: 44px 16px;
     grid-template-areas:
       "brand stats actions mascot"
-      "ticker ticker ticker ticker";
+      "speech speech speech speech";
     gap: 0 6px;
     padding: 0 7px;
   }
@@ -725,27 +738,7 @@ body.is-paused .pill-coins { animation-play-state: paused !important; }
   .goal-prog { height: 6px; margin-top: 1px; }
   .lucky-ring { width: 28px; height: 28px; }
   .lucky-ring-in { width: 18px; height: 18px; font-size: 10px; }
-  .mascot-wrap { width: 44px; height: 44px; }
-  .mascot-bubble { display: none; }
-  .mascot-ticker {
-    grid-area: ticker;
-    display: block;
-    width: 100%;
-    min-width: 0;
-    height: 16px;
-    padding: 0 8px;
-    border: 2px solid var(--ink);
-    border-radius: 999px;
-    background: var(--overlay);
-    font-size: 10px;
-    font-weight: 900;
-    line-height: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    pointer-events: none;
-  }
-  .mascot-ticker:empty { opacity: 0; }
+  .mascot-chip { height: 16px; padding: 0 8px; font-size: 10px; line-height: 12px; }
   .board-frame { padding: 1px; border-width: 2px; }
   .board { gap: 1px; }
   .board-shake { inset: -4px; border-radius: 20px; }

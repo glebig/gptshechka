@@ -227,7 +227,7 @@ function inspectPage() {
     if (cx < 0 || cy < 0 || cx > innerWidth || cy > innerHeight) continue;
     if (clippedByAncestor(el, cx, cy)) continue;
     const hit = document.elementFromPoint(cx, cy);
-    if (hit && hit.closest && hit.closest('#mascotBubble, #mascotTicker, .toast, #toasts')) {
+    if (hit && hit.closest && hit.closest('#mascotChip, .mascot-chip, .toast, #toasts')) {
       blockedByFx.push(`${desc(el)} -> ${desc(hit)}`);
     }
     if (!hit || !(hit === el || el.contains(hit))) {
@@ -235,15 +235,26 @@ function inspectPage() {
     }
   }
 
-  const bubble = document.getElementById('mascotBubble');
-  const ticker = document.getElementById('mascotTicker');
-  const br = bubble ? bubble.getBoundingClientRect() : null;
-  const bcs = bubble ? getComputedStyle(bubble) : null;
-  const tr = ticker ? ticker.getBoundingClientRect() : null;
-  const tcs = ticker ? getComputedStyle(ticker) : null;
-  const parseMax = (v) => {
-    const n = parseFloat(v);
-    return Number.isFinite(n) ? n : null;
+  const chip = document.getElementById('mascotChip');
+  const chipText = document.getElementById('mascotChipText');
+  const chr = chip ? chip.getBoundingClientRect() : null;
+  const ccs = chip ? getComputedStyle(chip) : null;
+  const tcs = chipText ? getComputedStyle(chipText) : null;
+  const hudEl = document.querySelector('.hud');
+  const topEl = document.querySelector('.topline');
+  const goalEl = document.querySelector('.goal-bar');
+  const hudR = hudEl ? hudEl.getBoundingClientRect() : null;
+  const topR = topEl ? topEl.getBoundingClientRect() : null;
+  const goalR = goalEl ? goalEl.getBoundingClientRect() : null;
+  const frameEl = document.getElementById('boardFrame');
+  const boardEl = document.getElementById('board');
+  const fr = frameEl ? frameEl.getBoundingClientRect() : null;
+  const brd = boardEl ? boardEl.getBoundingClientRect() : null;
+  const overlapArea = (a, b) => {
+    if (!a || !b) return 0;
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return w > 0 && h > 0 ? w * h : 0;
   };
   const modalRoot = document.getElementById('modalRoot');
   const modalCs = modalRoot ? getComputedStyle(modalRoot) : null;
@@ -251,38 +262,35 @@ function inspectPage() {
   return {
     vw: innerWidth,
     vh: innerHeight,
-    compact: matchMedia('(max-height: 420px) and (orientation: landscape)').matches,
     cell: Math.round(Math.min(cr.width, cr.height) * 10) / 10,
     cellRect: [Math.round(cr.width * 10) / 10, Math.round(cr.height * 10) / 10],
     overflow: [overflowX, overflowY],
+    hudHeight: hudR ? Math.round(hudR.height * 100) / 100 : 0,
+    toplineHeight: topR ? Math.round(topR.height * 100) / 100 : 0,
+    goalHeight: goalR ? Math.round(goalR.height * 100) / 100 : 0,
     hitZones,
     smallHit,
     blockedByFx,
     mismatched,
     modalOpen,
-    bubble: bubble ? {
+    legacyOverlay: document.querySelectorAll('#mascotBubble, .mascot-bubble, #mascotTicker, .mascot-ticker').length,
+    chip: chip ? {
       exists: true,
-      hidden: bubble.hidden,
-      visible: vis(bubble),
-      display: bcs.display,
-      position: bcs.position,
-      pointerEvents: bcs.pointerEvents,
-      zIndex: bcs.zIndex,
-      maxWidth: parseMax(bcs.maxWidth),
-      inView: !!br && br.left >= -0.5 && br.top >= -0.5 && br.right <= innerWidth + 0.5 && br.bottom <= innerHeight + 0.5,
-      rect: br ? [br.left, br.top, br.right, br.bottom].map((v) => Math.round(v * 10) / 10) : null,
-      text: bubble.textContent,
-    } : { exists: false },
-    ticker: ticker ? {
-      exists: true,
-      display: tcs.display,
-      visible: vis(ticker),
-      height: tr ? Math.round(tr.height * 10) / 10 : 0,
-      text: ticker.textContent,
-      overflow: tcs.overflow,
-      whiteSpace: tcs.whiteSpace,
-      textOverflow: tcs.textOverflow,
-      pointerEvents: tcs.pointerEvents,
+      visible: vis(chip) && parseFloat(ccs.opacity) > 0.5,
+      opacity: Number(ccs.opacity),
+      display: ccs.display,
+      pointerEvents: ccs.pointerEvents,
+      height: chr ? Math.round(chr.height * 10) / 10 : 0,
+      width: chr ? Math.round(chr.width * 10) / 10 : 0,
+      inView: !!chr && chr.left >= -0.5 && chr.top >= -0.5 && chr.right <= innerWidth + 0.5 && chr.bottom <= innerHeight + 0.5,
+      inHud: !!(chr && hudR) && chr.left >= hudR.left - 0.5 && chr.right <= hudR.right + 0.5 && chr.top >= hudR.top - 0.5 && chr.bottom <= hudR.bottom + 0.5,
+      rect: chr ? [chr.left, chr.top, chr.right, chr.bottom].map((v) => Math.round(v * 10) / 10) : null,
+      text: (chipText || chip).textContent,
+      whiteSpace: tcs ? tcs.whiteSpace : null,
+      overflow: tcs ? tcs.overflow : null,
+      textOverflow: tcs ? tcs.textOverflow : null,
+      boardOverlap: overlapArea(chr, brd),
+      frameOverlap: overlapArea(chr, fr),
     } : { exists: false },
     modalRootZ: modalCs ? modalCs.zIndex : null,
     toasts: document.querySelectorAll('.toast').length,
@@ -319,7 +327,7 @@ function inspectPage() {
   };
 }
 
-test('раскладка: клетка ≥34px во всех состояниях, без переполнений и перекрытий на 7 разрешениях', async (t) => {
+test('раскладка: клетка ≥34px, чип маскота не пересекает поле, без переполнений и перекрытий на 7 разрешениях', async (t) => {
   const chrome = findChrome();
   if (!chrome) return t.skip('Chrome не найден (задайте CHROME_PATH, см. README)');
   if (typeof WebSocket === 'undefined') return t.skip('нужен Node.js 22+ с глобальным WebSocket для CDP');
@@ -410,14 +418,16 @@ test('раскладка: клетка ≥34px во всех состояния�
       if (base.modalOpen) fail(`${prefix} idle: модалка не закрыта`);
       if (!base.badges.ach) fail(`${prefix} idle: бейдж достижений скрыт`);
       if (!base.badges.ordersReady) fail(`${prefix} idle: бейдж готовых заказов скрыт`);
-      if (base.compact) {
-        if (!base.ticker.exists) fail(`${prefix} idle: нет слота тикера #mascotTicker`);
-        else {
-          if (!(base.ticker.height > 0)) fail(`${prefix} idle: слот тикера не зарезервирован (height=${base.ticker.height})`);
-          if (base.ticker.text !== '') fail(`${prefix} idle: тикер не пуст в покое: ${JSON.stringify(base.ticker.text)}`);
-        }
+      if (base.legacyOverlay) fail(`${prefix} idle: остался плавающий пузырь/тикер (${base.legacyOverlay})`);
+      if (!base.chip.exists) {
+        fail(`${prefix} idle: нет чипа маскота #mascotChip`);
+      } else {
+        if (!(base.chip.height > 0)) fail(`${prefix} idle: слот чипа не зарезервирован (height=${base.chip.height})`);
+        if (base.chip.text !== '') fail(`${prefix} idle: чип не пуст в покое: ${JSON.stringify(base.chip.text)}`);
+        if (base.chip.opacity > 0.01) fail(`${prefix} idle: пустой чип не скрыт прозрачностью (opacity=${base.chip.opacity})`);
+        if (base.chip.pointerEvents !== 'none') fail(`${prefix} idle: pointer-events=${base.chip.pointerEvents}, нужен none`);
       }
-      const baseTickerH = base.ticker.exists ? base.ticker.height : null;
+      const baseChipH = base.chip.exists ? base.chip.height : 0;
 
       const checkState = (label, data, { modal = false } = {}) => {
         if (data.overflow[0] > 0 || data.overflow[1] > 0) {
@@ -428,20 +438,38 @@ test('раскладка: клетка ≥34px во всех состояния�
           fail(`${prefix} ${label}: клетка изменилась ${base.cell} -> ${data.cell}`);
         }
         if (data.smallHit.length) fail(`${prefix} ${label}: хит-зоны <44px ${JSON.stringify(data.smallHit)}`);
-        if (data.blockedByFx.length) fail(`${prefix} ${label}: интерактив перекрыт пузырём/тостом ${data.blockedByFx.join(', ')}`);
+        if (data.blockedByFx.length) fail(`${prefix} ${label}: интерактив перекрыт чипом/тостом ${data.blockedByFx.join(', ')}`);
         if (data.mismatched.length) fail(`${prefix} ${label}: elementFromPoint не попадает в кнопку ${data.mismatched.join(', ')}`);
+        if (data.legacyOverlay) fail(`${prefix} ${label}: остался плавающий пузырь/тикер (${data.legacyOverlay})`);
+        if (!(data.goalHeight > 0)) fail(`${prefix} ${label}: полоска цели отсутствует`);
+        if (!data.chip.exists) {
+          fail(`${prefix} ${label}: нет чипа маскота #mascotChip`);
+        } else {
+          if (Math.abs(data.chip.height - baseChipH) > 0.01) {
+            fail(`${prefix} ${label}: высота слота чипа изменилась ${baseChipH} -> ${data.chip.height}`);
+          }
+          if (data.chip.pointerEvents !== 'none') fail(`${prefix} ${label}: pointer-events=${data.chip.pointerEvents}, нужен none`);
+          if (data.chip.boardOverlap > 0) {
+            fail(`${prefix} ${label}: чип пересекает поле на ${data.chip.boardOverlap.toFixed(2)} px² ${JSON.stringify(data.chip.rect)}`);
+          }
+          if (data.chip.frameOverlap > 0) {
+            fail(`${prefix} ${label}: чип пересекает рамку поля на ${data.chip.frameOverlap.toFixed(2)} px² ${JSON.stringify(data.chip.rect)}`);
+          }
+          if (modal && (data.chip.visible || data.chip.text)) {
+            fail(`${prefix} ${label}: чип виден поверх модалки`);
+          }
+        }
         if (modal) {
           if (!data.modalOpen || data.modalCount < 1) fail(`${prefix} ${label}: модалка не открыта`);
           for (const m of data.modals) {
             if (!m.inView) fail(`${prefix} ${label}: модалка вне вьюпорта ${JSON.stringify(m)}`);
             if (!m.scrollable) fail(`${prefix} ${label}: модалка не скроллится ${JSON.stringify(m)}`);
           }
-          if (data.bubble.visible) fail(`${prefix} ${label}: пузырь виден поверх модалки`);
-          if (data.ticker.visible && data.ticker.text) fail(`${prefix} ${label}: тикер виден поверх модалки`);
         }
       };
+      checkState('idle', base);
 
-      // 1. Пузырь маскота / тикер (принудительно через состояние).
+      // 1. Активная реплика маскота — единый чип в зарезервированном слоте HUD.
       await page.evaluate(`(() => {
         const u = __NEURO_DEBUG__.ui;
         u._hideMascotBubble();
@@ -449,73 +477,50 @@ test('раскладка: клетка ≥34px во всех состояния�
         window.__layoutSaid = u.sayMascot('hello');
       })()`);
       await sleep(340);
-      const bubbleState = await inspect();
+      const speechState = await inspect();
       const said = await page.evaluate(`window.__layoutSaid`);
-      if (!said) fail(`${prefix} bubble: sayMascot не сработал`);
-      if (bubbleState.compact) {
-        if (bubbleState.bubble.visible) fail(`${prefix} bubble: в компактном ландшафте виден пузырь вместо тикера`);
-        if (!bubbleState.ticker.exists || !bubbleState.ticker.visible) fail(`${prefix} bubble: тикер не виден в компактном ландшафте`);
-        if (!bubbleState.ticker.text) fail(`${prefix} bubble: тикер пуст`);
-        if (Math.abs(bubbleState.ticker.height - baseTickerH) > 0.01) {
-          fail(`${prefix} bubble: высота слота тикера изменилась ${baseTickerH} -> ${bubbleState.ticker.height}`);
+      if (!said) fail(`${prefix} speech: sayMascot не сработал`);
+      {
+        const c = speechState.chip;
+        if (!c.exists || !c.visible) fail(`${prefix} speech: чип маскота не виден`);
+        if (!c.text || /mascot\./.test(c.text)) fail(`${prefix} speech: плохой текст чипа ${JSON.stringify(c.text)}`);
+        if (!c.inView) fail(`${prefix} speech: чип вне вьюпорта ${JSON.stringify(c.rect)}`);
+        if (!c.inHud) fail(`${prefix} speech: чип вне HUD ${JSON.stringify(c.rect)}`);
+        if (c.whiteSpace !== 'nowrap' || c.overflow !== 'hidden' || c.textOverflow !== 'ellipsis') {
+          fail(`${prefix} speech: чип не однострочный с ellipsis ${JSON.stringify(c)}`);
         }
-        if (bubbleState.ticker.whiteSpace !== 'nowrap' || bubbleState.ticker.overflow !== 'hidden' || bubbleState.ticker.textOverflow !== 'ellipsis') {
-          fail(`${prefix} bubble: тикер не однострочный с ellipsis ${JSON.stringify(bubbleState.ticker)}`);
+        if (Math.abs(speechState.hudHeight - base.hudHeight) > 0.01) {
+          fail(`${prefix} speech: HUD изменил высоту ${base.hudHeight} -> ${speechState.hudHeight}`);
         }
-      } else {
-        const b = bubbleState.bubble;
-        if (!b.exists || !b.visible) fail(`${prefix} bubble: пузырь не виден`);
-        if (b.position !== 'absolute') fail(`${prefix} bubble: position=${b.position}, нужен absolute`);
-        if (b.pointerEvents !== 'none') fail(`${prefix} bubble: pointer-events=${b.pointerEvents}, нужен none`);
-        if (!(b.maxWidth <= 240)) fail(`${prefix} bubble: max-width=${b.maxWidth}, нужен ≤240`);
-        if (!b.inView) fail(`${prefix} bubble: пузырь вне вьюпорта ${JSON.stringify(b.rect)}`);
-        if (!b.text || /mascot\./.test(b.text)) fail(`${prefix} bubble: плохой текст ${JSON.stringify(b.text)}`);
-        const bz = parseInt(b.zIndex, 10) || 0;
-        const mz = parseInt(bubbleState.modalRootZ, 10) || 0;
-        if (!(bz > 0 && bz < mz)) fail(`${prefix} bubble: z-index ${b.zIndex} должен быть выше поля и ниже модалок (${bubbleState.modalRootZ})`);
-        if (bubbleState.ticker.exists && bubbleState.ticker.visible) fail(`${prefix} bubble: тикер виден в портрете/планшете`);
-        const overlap = await page.evaluate(`(() => {
-          const b = document.getElementById('mascotBubble');
-          const br = b.getBoundingClientRect();
-          const inter = (r) => !(br.right <= r.left || br.left >= r.right || br.bottom <= r.top || br.top >= r.bottom);
-          const bad = [];
-          for (const [name, sel] of [['hud', '.hud'], ['topline', '.topline'], ['dock', '.dock']]) {
-            const el = document.querySelector(sel);
-            if (!el) continue;
-            const r = el.getBoundingClientRect();
-            if (r.width > 0 && inter(r)) bad.push(name);
-          }
-          for (const el of document.querySelectorAll('.hud button:not(#mascot), .dock button, .panel button')) {
-            const r = el.getBoundingClientRect();
-            if (r.width > 0 && inter(r)) bad.push(el.id || el.className);
-          }
-          const cell = document.querySelector('.cell');
-          if (cell) {
-            const cr = cell.getBoundingClientRect();
-            const hit = document.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2);
-            if (hit && hit.closest('#mascotBubble, #mascotTicker')) bad.push('cell blocked by bubble');
-          }
-          return bad;
-        })()`);
-        if (overlap.length) fail(`${prefix} bubble: перекрывает интерактив/HUD ${overlap.join(', ')}`);
+        if (Math.abs(speechState.toplineHeight - base.toplineHeight) > 0.01) {
+          fail(`${prefix} speech: полоска цели изменила высоту ${base.toplineHeight} -> ${speechState.toplineHeight}`);
+        }
+        if (Math.abs(speechState.goalHeight - base.goalHeight) > 0.01) {
+          fail(`${prefix} speech: цель изменила высоту ${base.goalHeight} -> ${speechState.goalHeight}`);
+        }
       }
-      checkState('bubble', bubbleState);
+      checkState('speech', speechState);
 
       if (vp.w === 360 && vp.h === 568) {
         await sleep(4100);
         const gone = await inspect();
-        if (gone.bubble.visible) fail(`${prefix} bubble: не скрылся за ≤4 с`);
-        if (gone.compact && gone.ticker.text) fail(`${prefix} bubble: текст тикера не очищен`);
+        if (gone.chip.visible || gone.chip.text) {
+          fail(`${prefix} speech: чип не скрылся за ≤4 с ${JSON.stringify({ visible: gone.chip.visible, text: gone.chip.text, opacity: gone.chip.opacity })}`);
+        }
+        if (Math.abs(gone.hudHeight - base.hudHeight) > 0.01) fail(`${prefix} autoHide: HUD изменил высоту`);
+        if (Math.abs(gone.toplineHeight - base.toplineHeight) > 0.01) fail(`${prefix} autoHide: полоска цели изменила высоту`);
+        checkState('autoHide', gone);
       }
       await page.evaluate(`(() => { const u = __NEURO_DEBUG__.ui; u._hideMascotBubble(); u._lastMascotSay = Date.now(); })()`);
-      await sleep(80);
-      const afterBubble = await inspect();
-      if (afterBubble.compact && afterBubble.ticker.exists) {
-        if (Math.abs(afterBubble.ticker.height - baseTickerH) > 0.01) {
-          fail(`${prefix} afterBubble: слот тикера изменил высоту ${baseTickerH} -> ${afterBubble.ticker.height}`);
-        }
-        if (afterBubble.ticker.text !== '') fail(`${prefix} afterBubble: текст тикера не очищен`);
+      await sleep(220);
+      const afterSpeech = await inspect();
+      if (afterSpeech.chip.visible || afterSpeech.chip.text) {
+        fail(`${prefix} afterSpeech: чип не скрыт ${JSON.stringify({ visible: afterSpeech.chip.visible, text: afterSpeech.chip.text, opacity: afterSpeech.chip.opacity })}`);
       }
+      if (Math.abs(afterSpeech.hudHeight - base.hudHeight) > 0.01) fail(`${prefix} afterSpeech: HUD изменил высоту`);
+      if (Math.abs(afterSpeech.toplineHeight - base.toplineHeight) > 0.01) fail(`${prefix} afterSpeech: полоска цели изменила высоту`);
+      if (Math.abs(afterSpeech.goalHeight - base.goalHeight) > 0.01) fail(`${prefix} afterSpeech: цель изменила высоту`);
+      checkState('afterSpeech', afterSpeech);
 
       // 2. Тост ачивки.
       await page.evaluate(`__NEURO_DEBUG__.ui.toast('Achievement: Dedicated Researcher — +150 coins', 'success', 8000)`);
@@ -554,7 +559,7 @@ test('раскладка: клетка ≥34px во всех состояния�
       })()`);
       await sleep(60);
 
-      // 5. Бейджи и лента NEW в альбоме достижений; открытая модалка прячет пузырь/тикер.
+      // 5. Бейджи и лента NEW в альбоме достижений; открытая модалка прячет чип.
       await page.evaluate(`(() => {
         const u = __NEURO_DEBUG__.ui;
         u._lastMascotSay = 0;
