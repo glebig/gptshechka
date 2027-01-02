@@ -112,6 +112,8 @@ async function launchChrome(chrome, dir) {
     '--window-size=1440,900', '--no-first-run', '--no-default-browser-check',
     '--disable-extensions', '--disable-background-networking', '--disable-component-update',
     '--disable-sync', '--metrics-recording-only', '--mute-audio', '--no-sandbox',
+    // Без software-композитинга headless не крутит rAF/WAAPI и кадры анимации замирают.
+    '--disable-gpu',
     'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
@@ -282,6 +284,9 @@ function inspectPage() {
       pointerEvents: ccs.pointerEvents,
       height: chr ? Math.round(chr.height * 10) / 10 : 0,
       width: chr ? Math.round(chr.width * 10) / 10 : 0,
+      slotHeight: chip.offsetHeight,
+      slotLeft: chip.offsetLeft,
+      slotTop: chip.offsetTop,
       inView: !!chr && chr.left >= -0.5 && chr.top >= -0.5 && chr.right <= innerWidth + 0.5 && chr.bottom <= innerHeight + 0.5,
       inHud: !!(chr && hudR) && chr.left >= hudR.left - 0.5 && chr.right <= hudR.right + 0.5 && chr.top >= hudR.top - 0.5 && chr.bottom <= hudR.bottom + 0.5,
       rect: chr ? [chr.left, chr.top, chr.right, chr.bottom].map((v) => Math.round(v * 10) / 10) : null,
@@ -289,6 +294,11 @@ function inspectPage() {
       whiteSpace: tcs ? tcs.whiteSpace : null,
       overflow: tcs ? tcs.overflow : null,
       textOverflow: tcs ? tcs.textOverflow : null,
+      transform: ccs ? ccs.transform : null,
+      transitionDuration: ccs ? ccs.transitionDuration : null,
+      animationName: ccs ? ccs.animationName : null,
+      willChange: ccs ? ccs.willChange : null,
+      animations: chip ? chip.getAnimations().length : 0,
       boardOverlap: overlapArea(chr, brd),
       frameOverlap: overlapArea(chr, fr),
     } : { exists: false },
@@ -392,9 +402,9 @@ test('раскладка: клетка ≥34px, чип маскота не пе�
         const D = __NEURO_DEBUG__, u = D.ui;
         if (u.isModalOpen) u.closeModal();
         if (document.getElementById('app').classList.contains('panel-open')) u.closePanel();
-        u._hideMascotBubble();
+        u._hideMascotBubble(true);
         D.setState(${JSON.stringify(RICH)});
-        u._hideMascotBubble();
+        u._hideMascotBubble(true);
         u._lastMascotSay = Date.now();
         document.querySelectorAll('.toast').forEach((n) => n.remove());
       })()`);
@@ -469,17 +479,45 @@ test('раскладка: клетка ≥34px, чип маскота не пе�
       };
       checkState('idle', base);
 
-      // 1. Активная реплика маскота — единый чип в зарезервированном слоте HUD.
-      await page.evaluate(`(() => {
+      // 1. Активная реплика маскота: чип, пружинная анимация и замеры на ~60/~150 мс.
+      const anim = await page.evaluate(`(async () => {
         const u = __NEURO_DEBUG__.ui;
-        u._hideMascotBubble();
+        u._hideMascotBubble(true);
         u._lastMascotSay = 0;
-        window.__layoutSaid = u.sayMascot('hello');
+        const t0 = performance.now();
+        const said = u.sayMascot('hello');
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        await wait(60);
+        const s60 = window.__layoutInspect();
+        const t60 = performance.now() - t0;
+        await wait(90);
+        const s150 = window.__layoutInspect();
+        const t150 = performance.now() - t0;
+        await wait(200);
+        const final = window.__layoutInspect();
+        return { said, s60, s150, final, t60, t150 };
       })()`);
-      await sleep(340);
-      const speechState = await inspect();
-      const said = await page.evaluate(`window.__layoutSaid`);
-      if (!said) fail(`${prefix} speech: sayMascot не сработал`);
+      if (!anim.said) fail(`${prefix} speech: sayMascot не сработал`);
+      const checkAnimLayout = (label, data, t) => {
+        if (data.overflow[0] > 0 || data.overflow[1] > 0) fail(`${prefix} ${label}: переполнение документа ${JSON.stringify(data.overflow)}`);
+        if (Math.abs(data.cell - base.cell) > 0.01) fail(`${prefix} ${label}: клетка изменилась ${base.cell} -> ${data.cell}`);
+        if (Math.abs(data.hudHeight - base.hudHeight) > 0.01) fail(`${prefix} ${label}: HUD изменил высоту ${base.hudHeight} -> ${data.hudHeight}`);
+        if (Math.abs(data.chip.slotHeight - base.chip.slotHeight) > 0.01) fail(`${prefix} ${label}: слот чипа изменил высоту ${base.chip.slotHeight} -> ${data.chip.slotHeight}`);
+        if (data.chip.slotLeft !== base.chip.slotLeft || data.chip.slotTop !== base.chip.slotTop) {
+          fail(`${prefix} ${label}: слот чипа сместился (${base.chip.slotLeft};${base.chip.slotTop}) -> (${data.chip.slotLeft};${data.chip.slotTop})`);
+        }
+        if (Math.abs(data.toplineHeight - base.toplineHeight) > 0.01) fail(`${prefix} ${label}: topline изменил высоту ${base.toplineHeight} -> ${data.toplineHeight}`);
+        if (Math.abs(data.goalHeight - base.goalHeight) > 0.01) fail(`${prefix} ${label}: полоска цели изменила высоту ${base.goalHeight} -> ${data.goalHeight}`);
+        if (data.chip.boardOverlap > 0 || data.chip.frameOverlap > 0) {
+          fail(`${prefix} ${label}: чип пересекает поле во время анимации ${data.chip.boardOverlap.toFixed(2)}/${data.chip.frameOverlap.toFixed(2)} px²`);
+        }
+        if (data.chip.transform === 'none') fail(`${prefix} ${label}: transform не анимируется на ~${Math.round(t)} мс`);
+        if (!/transform/.test(data.chip.willChange)) fail(`${prefix} ${label}: will-change не выставлен (${data.chip.willChange})`);
+        if (!(data.chip.animations >= 1)) fail(`${prefix} ${label}: нет активной анимации чипа`);
+      };
+      checkAnimLayout('anim60', anim.s60, anim.t60);
+      checkAnimLayout('anim150', anim.s150, anim.t150);
+      const speechState = anim.final;
       {
         const c = speechState.chip;
         if (!c.exists || !c.visible) fail(`${prefix} speech: чип маскота не виден`);
@@ -498,6 +536,9 @@ test('раскладка: клетка ≥34px, чип маскота не пе�
         if (Math.abs(speechState.goalHeight - base.goalHeight) > 0.01) {
           fail(`${prefix} speech: цель изменила высоту ${base.goalHeight} -> ${speechState.goalHeight}`);
         }
+        if (c.transform !== 'none' || c.willChange !== 'auto' || c.animations !== 0) {
+          fail(`${prefix} speech: анимация не очищена ${JSON.stringify({ transform: c.transform, willChange: c.willChange, animations: c.animations })}`);
+        }
       }
       checkState('speech', speechState);
 
@@ -509,6 +550,7 @@ test('раскладка: клетка ≥34px, чип маскота не пе�
         }
         if (Math.abs(gone.hudHeight - base.hudHeight) > 0.01) fail(`${prefix} autoHide: HUD изменил высоту`);
         if (Math.abs(gone.toplineHeight - base.toplineHeight) > 0.01) fail(`${prefix} autoHide: полоска цели изменила высоту`);
+        if (gone.chip.animations !== 0 || gone.chip.willChange !== 'auto') fail(`${prefix} autoHide: следы анимации ${JSON.stringify({ animations: gone.chip.animations, willChange: gone.chip.willChange })}`);
         checkState('autoHide', gone);
       }
       await page.evaluate(`(() => { const u = __NEURO_DEBUG__.ui; u._hideMascotBubble(); u._lastMascotSay = Date.now(); })()`);
@@ -520,7 +562,175 @@ test('раскладка: клетка ≥34px, чип маскота не пе�
       if (Math.abs(afterSpeech.hudHeight - base.hudHeight) > 0.01) fail(`${prefix} afterSpeech: HUD изменил высоту`);
       if (Math.abs(afterSpeech.toplineHeight - base.toplineHeight) > 0.01) fail(`${prefix} afterSpeech: полоска цели изменила высоту`);
       if (Math.abs(afterSpeech.goalHeight - base.goalHeight) > 0.01) fail(`${prefix} afterSpeech: цель изменила высоту`);
+      if (afterSpeech.chip.animations !== 0 || afterSpeech.chip.willChange !== 'auto' || afterSpeech.chip.transform !== 'none') {
+        fail(`${prefix} afterSpeech: следы анимации ${JSON.stringify({ animations: afterSpeech.chip.animations, willChange: afterSpeech.chip.willChange, transform: afterSpeech.chip.transform })}`);
+      }
       checkState('afterSpeech', afterSpeech);
+
+      if (vp.w === 360 && vp.h === 568) {
+        // 20 быстрых sayMascot подряд: один таймер, один чип, чистое завершение.
+        const rapid = await page.evaluate(`(async () => {
+          const u = __NEURO_DEBUG__.ui;
+          const chip = u.el.mascotChip;
+          const origSet = window.setTimeout;
+          const origClear = window.clearTimeout;
+          const active = new Set();
+          window.setTimeout = function (fn, ms, ...args) {
+            const tracked = ms === 3800;
+            const id = origSet.call(window, (...a) => {
+              if (tracked) active.delete(id);
+              return typeof fn === 'function' ? fn(...a) : undefined;
+            }, ms, ...args);
+            if (tracked) active.add(id);
+            return id;
+          };
+          window.clearTimeout = function (id) {
+            active.delete(id);
+            return origClear.call(window, id);
+          };
+          u._hideMascotBubble(true);
+          let said = 0;
+          for (let i = 0; i < 20; i++) {
+            u._lastMascotSay = 0;
+            if (u.sayMascot('merge')) said++;
+          }
+          const rightAfter = {
+            said,
+            activeTimers: active.size,
+            bubbleTimer: u._bubbleTimer,
+            animations: chip.getAnimations().length,
+            chips: document.querySelectorAll('#mascotChip').length,
+          };
+          await new Promise((r) => origSet.call(window, r, 300));
+          const settled = {
+            visible: [...document.querySelectorAll('.mascot-chip')].filter((el) => parseFloat(getComputedStyle(el).opacity) > 0.5).length,
+            animations: chip.getAnimations().length,
+            willChange: getComputedStyle(chip).willChange,
+            transform: getComputedStyle(chip).transform,
+          };
+          u._hideMascotBubble(true);
+          const cleaned = {
+            activeTimers: active.size,
+            bubbleTimer: u._bubbleTimer,
+            animations: chip.getAnimations().length,
+            willChange: getComputedStyle(chip).willChange,
+            empty: chip.classList.contains('is-empty'),
+            text: u.el.mascotChipText.textContent,
+          };
+          window.setTimeout = origSet;
+          window.clearTimeout = origClear;
+          return { rightAfter, settled, cleaned };
+        })()`);
+        if (rapid.rightAfter.said !== 20) fail(`${prefix} rapid: sayMascot сработал ${rapid.rightAfter.said}/20`);
+        if (rapid.rightAfter.activeTimers !== 1 || !rapid.rightAfter.bubbleTimer) fail(`${prefix} rapid: активных таймеров ${rapid.rightAfter.activeTimers}`);
+        if (rapid.rightAfter.animations !== 1) fail(`${prefix} rapid: активных анимаций ${rapid.rightAfter.animations}`);
+        if (rapid.rightAfter.chips !== 1) fail(`${prefix} rapid: чипов в DOM ${rapid.rightAfter.chips}`);
+        if (rapid.settled.visible !== 1) fail(`${prefix} rapid: видимых чипов ${rapid.settled.visible}`);
+        if (rapid.settled.animations !== 0 || rapid.settled.willChange !== 'auto' || rapid.settled.transform !== 'none') fail(`${prefix} rapid: анимация не завершена ${JSON.stringify(rapid.settled)}`);
+        if (rapid.cleaned.activeTimers !== 0 || rapid.cleaned.bubbleTimer !== 0 || rapid.cleaned.animations !== 0) fail(`${prefix} rapid: остались таймеры/анимации ${JSON.stringify(rapid.cleaned)}`);
+        if (!rapid.cleaned.empty || rapid.cleaned.text !== '') fail(`${prefix} rapid: чип не очищен ${JSON.stringify(rapid.cleaned)}`);
+
+        // Пауза: мгновенное скрытие без exit-анимации и без доживания.
+        await page.evaluate(`(() => {
+          const u = __NEURO_DEBUG__.ui;
+          u._hideMascotBubble(true);
+          u._lastMascotSay = 0;
+          u.setMascotMood('idle');
+          u.sayMascot('merge');
+        })()`);
+        await sleep(60);
+        const pauseSnap = await page.evaluate(`(() => {
+          const u = __NEURO_DEBUG__.ui;
+          u.setPaused(true);
+          const chip = u.el.mascotChip;
+          const cs = getComputedStyle(chip);
+          const snap = {
+            empty: chip.classList.contains('is-empty'),
+            opacity: Number(cs.opacity),
+            transform: cs.transform,
+            willChange: cs.willChange,
+            animations: chip.getAnimations().length,
+            text: u.el.mascotChipText.textContent,
+            timer: u._bubbleTimer,
+          };
+          u.setPaused(false);
+          u._lastMascotSay = Date.now();
+          return snap;
+        })()`);
+        if (!pauseSnap.empty || pauseSnap.opacity !== 0 || pauseSnap.transform !== 'none' || pauseSnap.willChange !== 'auto' || pauseSnap.animations !== 0 || pauseSnap.text !== '' || pauseSnap.timer !== 0) {
+          fail(`${prefix} pause: чип не скрыт мгновенно ${JSON.stringify(pauseSnap)}`);
+        }
+
+        // prefers-reduced-motion: мгновенная opacity-смена без transform/transition/WAAPI.
+        await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+        const rm = await page.evaluate(`(async () => {
+          const u = __NEURO_DEBUG__.ui;
+          u._hideMascotBubble(true);
+          u._lastMascotSay = 0;
+          const said = u.sayMascot('hello');
+          const chip = u.el.mascotChip;
+          const cs = getComputedStyle(chip);
+          await new Promise((r) => setTimeout(r, 60));
+          const cs2 = getComputedStyle(chip);
+          const out = {
+            said,
+            opacity: Number(cs2.opacity),
+            transform: cs.transform,
+            transitionDuration: cs2.transitionDuration,
+            animationName: cs2.animationName,
+            animations: chip.getAnimations().length,
+            willChange: cs.willChange,
+            slotHeight: chip.offsetHeight,
+          };
+          u._hideMascotBubble(true);
+          return out;
+        })()`);
+        await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+        if (!rm.said || rm.opacity !== 1) fail(`${prefix} reducedMotion: чип не показан мгновенно ${JSON.stringify(rm)}`);
+        if (rm.transform !== 'none') fail(`${prefix} reducedMotion: transform активен (${rm.transform})`);
+        if (rm.transitionDuration !== '0s') fail(`${prefix} reducedMotion: transition активен (${rm.transitionDuration})`);
+        if (rm.animationName !== 'none') fail(`${prefix} reducedMotion: CSS-анимация активна (${rm.animationName})`);
+        if (rm.animations !== 0) fail(`${prefix} reducedMotion: WAAPI активен (${rm.animations})`);
+        if (rm.willChange !== 'auto') fail(`${prefix} reducedMotion: will-change не снят (${rm.willChange})`);
+        if (Math.abs(rm.slotHeight - baseChipH) > 0.01) fail(`${prefix} reducedMotion: высота слота изменилась`);
+
+        // Звук: существующий pop только для happy/wow, idle молчит, mute глушит.
+        const sound = await page.evaluate(`(async () => {
+          const { audio } = await import('/js/audio.js');
+          const u = __NEURO_DEBUG__.ui;
+          const tones = [];
+          const origTone = audio.tone;
+          audio.tone = function (opts) { tones.push(opts && opts.freq); };
+          const run = (mood) => {
+            tones.length = 0;
+            u._hideMascotBubble(true);
+            u._lastMascotSay = 0;
+            u.setMascotMood(mood);
+            const said = u.sayMascot('hello');
+            return { said, tones: tones.slice() };
+          };
+          const idle = run('idle');
+          const happy = run('happy');
+          const wow = run('wow');
+          const btn = document.getElementById('btnSound');
+          btn.click();
+          const mutedNow = audio.muted;
+          const happyMuted = run('happy');
+          btn.click();
+          const restoredMuted = audio.muted;
+          audio.tone = origTone;
+          clearTimeout(u._moodTimer);
+          u.setMascotMood('idle');
+          u._hideMascotBubble(true);
+          u._lastMascotSay = Date.now();
+          return { idle, happy, wow, mutedNow, happyMuted, restoredMuted };
+        })()`);
+        if (!sound.idle.said || sound.idle.tones.length !== 0) fail(`${prefix} sound: idle не должен звучать ${JSON.stringify(sound.idle)}`);
+        if (!sound.happy.said || sound.happy.tones.length !== 1) fail(`${prefix} sound: happy должен играть один короткий pop ${JSON.stringify(sound.happy)}`);
+        if (!sound.wow.said || sound.wow.tones.length !== 1) fail(`${prefix} sound: wow должен играть один короткий pop ${JSON.stringify(sound.wow)}`);
+        if (!sound.mutedNow || sound.happyMuted.tones.length !== 0) fail(`${prefix} sound: mute не глушит pop ${JSON.stringify(sound)}`);
+        if (sound.restoredMuted) fail(`${prefix} sound: звук не восстановлен после mute`);
+      }
 
       // 2. Тост ачивки.
       await page.evaluate(`__NEURO_DEBUG__.ui.toast('Achievement: Dedicated Researcher — +150 coins', 'success', 8000)`);

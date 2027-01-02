@@ -44,6 +44,7 @@ export class UI {
     this._paused = false;
     this._lastMascotSay = 0;
     this._bubbleTimer = 0;
+    this._chipAnim = null;
     this._moodTimer = 0;
     this._mascotStage = 0;
     this._dailySig = '';
@@ -118,8 +119,7 @@ export class UI {
     this.el.goalLabel.textContent = t('goal.label');
     this._dailySig = '';
     this._buildShopPanel();
-    if (this.el.mascotChipText) this.el.mascotChipText.textContent = '';
-    if (this.el.mascotChip) this.el.mascotChip.classList.add('is-empty');
+    this._hideMascotBubble(true);
     this.fitBoard();
   }
 
@@ -1087,6 +1087,69 @@ export class UI {
     }
   }
 
+  _prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  _clearMascotTimer() {
+    if (this._bubbleTimer) clearTimeout(this._bubbleTimer);
+    this._bubbleTimer = 0;
+  }
+
+  _cancelChipAnim() {
+    const anim = this._chipAnim;
+    this._chipAnim = null;
+    if (anim) {
+      anim.onfinish = null;
+      anim.oncancel = null;
+      try { anim.cancel(); } catch { /* ignore */ }
+    }
+    if (this.el.mascotChip) this.el.mascotChip.style.willChange = '';
+  }
+
+  /** Пружинный вход 220 мс / мягкий выход 140 мс: только transform и opacity. */
+  _startChipAnim(kind) {
+    const chip = this.el.mascotChip;
+    this._cancelChipAnim();
+    if (!chip || typeof chip.animate !== 'function' || this._prefersReducedMotion()) return false;
+    const enter = kind === 'enter';
+    const spring = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+    const anim = chip.animate(
+      enter
+        ? [
+            { opacity: 0, transform: 'scale(0.92)', easing: spring },
+            { opacity: 1, transform: 'scale(1.04)', offset: 0.6, easing: spring },
+            { opacity: 1, transform: 'scale(1)' },
+          ]
+        : [
+            { opacity: 1, transform: 'scale(1)' },
+            { opacity: 0, transform: 'scale(0.96)' },
+          ],
+      {
+        duration: enter ? 220 : 140,
+        easing: enter ? 'linear' : 'ease-out',
+        fill: enter ? 'backwards' : 'forwards',
+      }
+    );
+    this._chipAnim = anim;
+    chip.style.willChange = 'transform, opacity';
+    anim.onfinish = () => {
+      if (this._chipAnim !== anim) return;
+      this._chipAnim = null;
+      anim.onfinish = null;
+      anim.oncancel = null;
+      chip.style.willChange = '';
+      if (!enter) this._setChipEmpty();
+      try { anim.cancel(); } catch { /* ignore */ }
+    };
+    return true;
+  }
+
+  _setChipEmpty() {
+    if (this.el.mascotChipText) this.el.mascotChipText.textContent = '';
+    if (this.el.mascotChip) this.el.mascotChip.classList.add('is-empty');
+  }
+
   /** Короткая реплика маскота — единый чип в зарезервированном слоте HUD. */
   sayMascot(key, params) {
     const chip = this.el.mascotChip;
@@ -1096,8 +1159,10 @@ export class UI {
     if (this._paused || this.modal || document.hidden) return false;
     this._lastMascotSay = now;
     const fullKey = String(key).startsWith('mascot.') ? key : `mascot.${key}`;
+    this._clearMascotTimer();
     this._showMascotText(t(fullKey, params));
-    clearTimeout(this._bubbleTimer);
+    const mood = this.el.mascot?.dataset.mood;
+    if (mood === 'happy' || mood === 'wow') audio.play('pop');
     this._bubbleTimer = setTimeout(() => this._hideMascotBubble(), 3800);
     return true;
   }
@@ -1108,22 +1173,30 @@ export class UI {
     if (!chip || !textEl) return;
     textEl.textContent = text;
     chip.classList.remove('is-empty');
+    this._startChipAnim('enter');
   }
 
   _hideMascotBubble(force = false) {
     const chip = this.el.mascotChip;
     if (!chip) return;
-    const active = !chip.classList.contains('is-empty') || !!this.el.mascotChipText?.textContent;
-    if (!active) return;
-    if (!force && this.drag) {
-      clearTimeout(this._bubbleTimer);
+    const active = !chip.classList.contains('is-empty') || !!this.el.mascotChipText?.textContent || !!this._chipAnim;
+    if (force) {
+      this._clearMascotTimer();
+      this._cancelChipAnim();
+      this._setChipEmpty();
+      return;
+    }
+    if (!active) {
+      this._clearMascotTimer();
+      return;
+    }
+    if (this.drag) {
+      this._clearMascotTimer();
       this._bubbleTimer = setTimeout(() => this._hideMascotBubble(), 400);
       return;
     }
-    clearTimeout(this._bubbleTimer);
-    this._bubbleTimer = 0;
-    if (this.el.mascotChipText) this.el.mascotChipText.textContent = '';
-    chip.classList.add('is-empty');
+    this._clearMascotTimer();
+    if (!this._startChipAnim('exit')) this._setChipEmpty();
   }
 
   _onMascotClick() {

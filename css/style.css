@@ -153,6 +153,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--cobalt
   gap: 10px 14px;
   padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
   padding-left: calc(10px + var(--safe-left));
+  overflow-x: clip;
 }
 
 /* ─── HUD ────────────────────────────────────────────────────────────────── */
