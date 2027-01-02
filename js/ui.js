@@ -69,7 +69,8 @@ export class UI {
       'coinsVal', 'energyVal', 'energyTimer', 'brainLvlVal', 'brainLvlLabel', 'btnRating', 'btnHelp',
       'btnSound', 'btnLang', 'langLabel', 'lblRating', 'lblHelp', 'energyCells', 'brandMark', 'brandName',
       'goalBar', 'goalIco', 'goalLabel', 'goalText', 'goalFill', 'goalLeft',
-      'luckyRing', 'luckyNum', 'luckyText', 'mascot', 'mascotSvg', 'mascotBubble',
+      'luckyRing', 'luckyNum', 'luckyText', 'mascotWrap', 'mascot', 'mascotSvg', 'mascotBubble',
+      'mascotTicker', 'topline',
     ]) el[id] = $(id);
 
     fx.attach(el.fx);
@@ -118,7 +119,8 @@ export class UI {
     this.el.goalLabel.textContent = t('goal.label');
     this._dailySig = '';
     this._buildShopPanel();
-    if (this.el.mascotBubble) this.el.mascotBubble.hidden = true;
+    if (this.el.mascotBubble) { this.el.mascotBubble.hidden = true; this.el.mascotBubble.textContent = ''; }
+    if (this.el.mascotTicker) this.el.mascotTicker.textContent = '';
     this.fitBoard();
   }
 
@@ -337,10 +339,11 @@ export class UI {
     });
 
     // Ресайз
+    const onViewport = () => { this.fitBoard(); this._syncMascotSpeech(); };
     const ro = new ResizeObserver(() => this.fitBoard());
     ro.observe(el.stage);
-    window.addEventListener('resize', () => this.fitBoard());
-    window.addEventListener('orientationchange', () => setTimeout(() => this.fitBoard(), 120));
+    window.addEventListener('resize', onViewport);
+    window.addEventListener('orientationchange', () => setTimeout(onViewport, 120));
 
     // Клавиатура: Escape закрывает модалки и шторки
     window.addEventListener('keydown', (e) => {
@@ -388,11 +391,8 @@ export class UI {
     const gapY = px(bcs.rowGap) * (BOARD_ROWS - 1);
     const frameW = px(fcs.paddingLeft) + px(fcs.paddingRight) + px(fcs.borderLeftWidth) + px(fcs.borderRightWidth);
     const frameH = px(fcs.paddingTop) + px(fcs.paddingBottom) + px(fcs.borderTopWidth) + px(fcs.borderBottomWidth);
-    const stageGap = px(getComputedStyle(stage).rowGap);
-    const bubble = this.el.mascotBubble;
-    const bubbleExtra = bubble && !bubble.hidden ? bubble.offsetHeight + stageGap : 0;
     const availW = rect.width - frameW - gapX;
-    const availH = rect.height - frameH - gapY - bubbleExtra;
+    const availH = rect.height - frameH - gapY;
     let cell = Math.floor(Math.min(availW / BOARD_COLS, availH / BOARD_ROWS, 132));
     cell = Math.max(20, cell);
     this.cellSize = cell;
@@ -1088,7 +1088,11 @@ export class UI {
     }
   }
 
-  /** Короткая реплика-подсказка в пузыре (не чаще раза в 40 секунд). */
+  _isCompactMascot() {
+    return window.matchMedia('(max-height: 420px) and (orientation: landscape)').matches;
+  }
+
+  /** Короткая реплика маскота: пузырь-overlay в портрете/планшете, тикер в HUD в компактном ландшафте. */
   sayMascot(key, params) {
     const bubble = this.el.mascotBubble;
     if (!bubble || this.drag) return false;
@@ -1097,24 +1101,88 @@ export class UI {
     if (this._paused || this.modal || document.hidden) return false;
     this._lastMascotSay = now;
     const fullKey = String(key).startsWith('mascot.') ? key : `mascot.${key}`;
-    bubble.textContent = t(fullKey, params);
-    bubble.hidden = false;
-    this.fitBoard();
+    this._showMascotText(t(fullKey, params));
     clearTimeout(this._bubbleTimer);
-    this._bubbleTimer = setTimeout(() => this._hideMascotBubble(), 4200);
+    this._bubbleTimer = setTimeout(() => this._hideMascotBubble(), 3800);
     return true;
   }
 
-  _hideMascotBubble() {
+  _showMascotText(text) {
     const bubble = this.el.mascotBubble;
-    if (!bubble || bubble.hidden) return;
-    if (this.drag) {
+    const ticker = this.el.mascotTicker;
+    if (this._isCompactMascot() && ticker) {
+      bubble.hidden = true;
+      bubble.textContent = '';
+      ticker.textContent = text;
+      return;
+    }
+    if (ticker) ticker.textContent = '';
+    bubble.textContent = text;
+    bubble.hidden = false;
+    this._positionBubble();
+  }
+
+  _syncMascotSpeech() {
+    const bubble = this.el.mascotBubble;
+    const ticker = this.el.mascotTicker;
+    if (!bubble) return;
+    const text = (ticker && ticker.textContent) || (bubble.hidden ? '' : bubble.textContent);
+    if (!text) return;
+    this._showMascotText(text);
+  }
+
+  /** Ставит пузырь-overlay под HUD над верхним краем поля; при пересечении с интерактивом сдвигает якорь. */
+  _positionBubble() {
+    const bubble = this.el.mascotBubble;
+    const wrap = this.el.mascotWrap;
+    const stage = this.el.stage;
+    if (!bubble || bubble.hidden || !wrap || !stage || this._isCompactMascot()) return;
+    const w = bubble.offsetWidth;
+    const h = bubble.offsetHeight;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const pad = 4;
+    const wrapRect = wrap.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const topLineRect = this.el.topline ? this.el.topline.getBoundingClientRect() : stageRect;
+    let left = wrapRect.right - w;
+    if (stageRect.width >= w + 2 * pad) left = Math.min(Math.max(left, stageRect.left), stageRect.right - w);
+    left = Math.max(pad, Math.min(left, vw - pad - w));
+    let top = topLineRect.bottom + 8;
+    const obstacles = [...document.querySelectorAll('.hud button:not(#mascot), .hud-stats, .topline, .dock, .dock-tab, .panel button, .sell-bar')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0);
+    const overlaps = (l, t) => obstacles.some((r) =>
+      l < r.right - 1 && l + w > r.left + 1 && t < r.bottom - 1 && t + h > r.top + 1);
+    for (let i = 0; i < 8 && overlaps(left, top); i++) {
+      if (left > stageRect.left + 8) left = Math.max(stageRect.left, left - 40);
+      else top += 24;
+    }
+    if (top + h > vh - pad) top = vh - pad - h;
+    if (top < pad) top = pad;
+    left = Math.max(pad, Math.min(left, vw - pad - w));
+    bubble.style.left = Math.round(left - wrapRect.left) + 'px';
+    bubble.style.top = Math.round(top - wrapRect.top) + 'px';
+    const arrowRight = Math.max(6, Math.min(w - 28, left + w - (wrapRect.left + wrapRect.width / 2) - 6.5));
+    bubble.style.setProperty('--bubble-arrow-right', Math.round(arrowRight) + 'px');
+  }
+
+  _hideMascotBubble(force = false) {
+    const bubble = this.el.mascotBubble;
+    const ticker = this.el.mascotTicker;
+    if (!bubble) return;
+    const active = !bubble.hidden || (ticker && ticker.textContent);
+    if (!active) return;
+    if (!force && this.drag) {
       clearTimeout(this._bubbleTimer);
       this._bubbleTimer = setTimeout(() => this._hideMascotBubble(), 400);
       return;
     }
+    clearTimeout(this._bubbleTimer);
+    this._bubbleTimer = 0;
     bubble.hidden = true;
-    this.fitBoard();
+    bubble.textContent = '';
+    if (ticker) ticker.textContent = '';
   }
 
   _onMascotClick() {
@@ -1132,7 +1200,7 @@ export class UI {
     if (this._paused) {
       clearTimeout(this._moodTimer);
       this.setMascotMood('sleep');
-      this._hideMascotBubble();
+      this._hideMascotBubble(true);
     } else {
       this.setMascotMood('idle');
     }

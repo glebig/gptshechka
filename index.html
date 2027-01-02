@@ -88,9 +88,13 @@
         </button>
       </div>
 
-      <button class="mascot" id="mascot" type="button" data-mood="idle" aria-label="Маскот Битик" title="Битик">
-        <span class="mascot-svg-wrap" id="mascotSvg"></span>
-      </button>
+      <div class="mascot-wrap" id="mascotWrap">
+        <button class="mascot" id="mascot" type="button" data-mood="idle" aria-label="Маскот Битик" title="Битик">
+          <span class="mascot-svg-wrap" id="mascotSvg"></span>
+        </button>
+        <div class="mascot-bubble" id="mascotBubble" hidden></div>
+      </div>
+      <div class="mascot-ticker" id="mascotTicker"></div>
     </header>
 
     <div class="topline" id="topline">
@@ -113,7 +117,6 @@
     </div>
 
     <main class="stage" id="stage">
-      <div class="mascot-bubble" id="mascotBubble" hidden></div>
       <div class="board-frame" id="boardFrame">
         <div class="board" id="board" role="application" aria-label="Игровое поле 5 на 7"></div>
         <div class="board-shake" id="boardShake"></div>

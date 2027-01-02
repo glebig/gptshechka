@@ -255,13 +255,18 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--cobalt
 .lang-btn .icon-btn-ico { width: 22px; height: 22px; }
 .lang-label { font-size: 12px; font-weight: 900; letter-spacing: 0.04em; }
 
-/* Маскот «Битик» в углу HUD */
-.mascot {
+/* Маскот «Битик» в углу HUD; пузырь — overlay внутри его контейнера */
+.mascot-wrap {
   grid-area: mascot;
   position: relative;
   width: 54px;
   height: 54px;
   flex: none;
+}
+.mascot {
+  position: relative;
+  width: 100%;
+  height: 100%;
   padding: 0;
   border: 0;
   background: none;
@@ -370,10 +375,12 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--cobalt
 }
 
 .mascot-bubble {
-  position: relative;
-  z-index: 6;
-  flex: none;
-  max-width: min(100%, 460px);
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: 240px;
   padding: 4px 12px;
   border: var(--line);
   border-radius: var(--radius-sm);
@@ -389,7 +396,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--cobalt
 .mascot-bubble::after {
   content: "";
   position: absolute;
-  right: 24px;
+  right: var(--bubble-arrow-right, 24px);
   top: -7px;
   width: 13px;
   height: 13px;
@@ -399,6 +406,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--cobalt
   transform: rotate(45deg);
   border-radius: 3px 0 0 0;
 }
+.mascot-ticker { display: none; }
 
 /* ─── Поле ───────────────────────────────────────────────────────────────── */
 .stage {
@@ -600,6 +608,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--cobalt
 /* Во время паузы (модалка, реклама, скрытая вкладка) анимации замирают */
 body.is-paused .mascot-svg,
 body.is-paused .mascot-svg *,
+body.is-paused .mascot-bubble,
 body.is-paused .board-frame,
 body.is-paused .board-shake,
 body.is-paused .tile,
@@ -619,7 +628,7 @@ body.is-paused .pill-coins { animation-play-state: paused !important; }
   .icon-btn-ico { width: 22px; height: 22px; }
   .pill { font-size: 14px; padding: 3px 8px 3px 6px; gap: 4px; }
   .pill-ico { width: 21px; height: 21px; }
-  .mascot { width: 46px; height: 46px; }
+  .mascot-wrap { width: 46px; height: 46px; }
   .lucky-pill { display: none; }
   .goal-bar { padding: 4px 8px 4px 6px; }
   .topline { min-height: 44px; }
@@ -666,7 +675,7 @@ body.is-paused .pill-coins { animation-play-state: paused !important; }
   .hud-btn-label { font-size: 9px; }
   .lang-btn { padding: 4px 5px; gap: 3px; }
   .lang-label { font-size: 11px; }
-  .mascot { width: 44px; height: 44px; }
+  .mascot-wrap { width: 44px; height: 44px; }
   .topline { min-height: 40px; gap: 5px; }
   .goal-bar { border-radius: 14px; padding: 3px 6px 3px 5px; gap: 5px; }
   .goal-label { display: none; }
@@ -677,7 +686,7 @@ body.is-paused .pill-coins { animation-play-state: paused !important; }
   .lucky-ring { width: 40px; height: 40px; }
   .lucky-ring-in { width: 24px; height: 24px; font-size: 11px; }
   .mascot-bubble { font-size: 12px; padding: 3px 10px; }
-  .mascot-bubble::after { right: 18px; }
+  .mascot-bubble::after { right: var(--bubble-arrow-right, 18px); }
   .stage { gap: 5px; }
   .board-frame { padding: 5px; border-radius: 18px; }
   .board { gap: 3px; }
@@ -698,18 +707,47 @@ body.is-paused .pill-coins { animation-play-state: paused !important; }
 }
 
 @media (max-height: 420px) and (orientation: landscape) {
-  .app { gap: 3px 8px; padding: calc(3px + var(--safe-top)) calc(8px + var(--safe-right)) calc(3px + var(--safe-bottom)) calc(8px + var(--safe-left)); }
-  .hud { padding: 1px 7px; }
-  .topline { min-height: 34px; }
-  .goal-bar { padding: 1px 6px; }
+  .app { gap: 2px 8px; padding: calc(3px + var(--safe-top)) calc(8px + var(--safe-right)) calc(3px + var(--safe-bottom)) calc(8px + var(--safe-left)); }
+  .hud {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: 44px 16px;
+    grid-template-areas:
+      "brand stats actions mascot"
+      "ticker ticker ticker ticker";
+    gap: 0 6px;
+    padding: 0 7px;
+  }
+  .topline { min-height: 30px; }
+  .goal-bar { padding: 0 6px; }
   .goal-label { display: none; }
-  .goal-ico { width: 22px; height: 22px; }
-  .goal-prog { height: 7px; margin-top: 2px; }
-  .lucky-ring { width: 34px; height: 34px; }
-  .lucky-ring-in { width: 20px; height: 20px; font-size: 10px; }
-  .mascot { width: 44px; height: 44px; }
-  .board-frame { padding: 2px; }
-  .board { gap: 2px; }
+  .goal-ico { width: 20px; height: 20px; }
+  .goal-text { font-size: 12px; }
+  .goal-prog { height: 6px; margin-top: 1px; }
+  .lucky-ring { width: 28px; height: 28px; }
+  .lucky-ring-in { width: 18px; height: 18px; font-size: 10px; }
+  .mascot-wrap { width: 44px; height: 44px; }
+  .mascot-bubble { display: none; }
+  .mascot-ticker {
+    grid-area: ticker;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 16px;
+    padding: 0 8px;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    background: var(--overlay);
+    font-size: 10px;
+    font-weight: 900;
+    line-height: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  .mascot-ticker:empty { opacity: 0; }
+  .board-frame { padding: 1px; border-width: 2px; }
+  .board { gap: 1px; }
   .board-shake { inset: -4px; border-radius: 20px; }
 }
 
