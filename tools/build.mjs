@@ -4,6 +4,7 @@
  * Zero-dependency ZIP (deflate через встроенный node:zlib).
  *
  * В архив попадают только файлы игры: index.html, css/, js/, assets/.
+ * Материалы карточки store/, документация и тесты в ZIP не входят (исключены явно).
  * Файл sdk.js НЕ включается: на платформе путь /sdk.js обслуживает сам Яндекс
  * (подключение <script src="/sdk.js"> остаётся в index.html).
  * assets/fonts/ — self-hosted WOFF2 (Nunito 400–900) и лицензия OFL: без CDN-запросов.
@@ -19,6 +20,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const INCLUDE = ['index.html', 'css', 'js', 'assets'];
 const EXCLUDE_EXT = new Set(['.map']);
+const EXCLUDE_TOP = new Set(['store']); // материалы карточки — вне ZIP
 const DIST = path.join(ROOT, 'dist');
 const OUT = path.join(DIST, `neuro-evolution-v${pkg.version}.zip`);
 
@@ -58,6 +60,7 @@ function collectFiles() {
       if (EXCLUDE_EXT.has(path.extname(abs).toLowerCase())) return;
       // Исключаем только заглушку /sdk.js в корне (её отдаёт площадка), но не модуль js/sdk.js.
       if (rel.toLowerCase() === 'sdk.js') return;
+      if (EXCLUDE_TOP.has(rel.split('/')[0].toLowerCase())) return;
       out.push({ abs, rel });
     }
   };
@@ -67,6 +70,14 @@ function collectFiles() {
     walk(abs, entry);
   }
   return out;
+}
+
+function verifyListing(files) {
+  const bad = files.filter((f) => {
+    const rel = f.rel.toLowerCase();
+    return rel === 'sdk.js' || EXCLUDE_TOP.has(rel.split('/')[0]);
+  });
+  if (bad.length) throw new Error(`Лишние файлы в архиве: ${bad.map((f) => f.rel).join(', ')}`);
 }
 
 function buildZip(files) {
@@ -133,6 +144,7 @@ function buildZip(files) {
 }
 
 const files = collectFiles();
+verifyListing(files);
 const zip = buildZip(files);
 fs.mkdirSync(DIST, { recursive: true });
 fs.writeFileSync(OUT, zip);
@@ -143,4 +155,5 @@ console.log(`Архив собран: ${path.relative(ROOT, OUT)}`);
 console.log(`Файлов: ${files.length}, исходный размер: ${(rawTotal / 1024).toFixed(1)} КБ, архив: ${(zip.length / 1024).toFixed(1)} КБ`);
 console.log('Содержимое:');
 for (const f of files) console.log('  ' + f.rel);
+console.log('Проверка листинга: OK (store/ и корневой sdk.js отсутствуют)');
 console.log('\nЗагрузите этот ZIP в Консоль разработчика Яндекс Игр (Черновик → Загрузить архив).');

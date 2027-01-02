@@ -68,10 +68,18 @@ happy cartoon AI brain with a bold upward arrow inside, thick ink outline, magen
 
 ## 6. Обложка и иконка для каталога Яндекс Игр
 
+**Финальные материалы (пакет N)** уже собраны из реальных элементов игры через headless Chrome в палитре и стиле игры — это основные файлы для карточки, ИИ-генерация не требуется:
+
+- `store/icon-512.png` (512×512): маскот Битик на светлом диске с ink-обводкой, вокруг — круговая стрелка эволюции (amber с ink-контуром и белым бликом), небо-градиент и мягкие холмы; без текста, читается на 64 px.
+- `store/cover-800x470.png` (800×470): небо-градиент с облаками и холмами, заголовок «НейроЭволюция», игровое поле с тирами 5–8, готовая карточка заказа, кнопка «Подарок дня» с капсулами серии, Битик happy и наклейка «Создай Сингулярность»; без UI-хрома модалок, отладочных и mock-надписей.
+- `store/screens/16x9/01.png`, `02.png` и `store/screens/9x16/01.png`, `02.png` — реальные скриншоты игры на `?sdk=off` с mid-game состоянием: поле с тирами 5–8, готовые заказы, подарок дня, полоска цели, альбом достижений с лентой NEW.
+
+Промпты ниже — запасной вариант, если понадобится перегенерировать растровые обложку/иконку сторонним генератором; держите те же палитру, ink-обводки и композицию.
+
 - **Обложка 800×470:** `key art for merge puzzle game Neuro Evolution, Candy Tech Arcade style, sunny toy laboratory under a bright sky gradient #4cc9f0 to #a8e6cf with soft green hills, a smiling round robot mascot Bitik waving next to a glossy toy evolution chain from a tiny data cube to a big cheerful brain and swirling singularity, thick dark ink #1b1f3b outlines 3px, coral #ff4d6d amber #ffb703 cobalt #2b59ff lime #7bd932 magenta #ff4fa3 accents, white sticker highlights, hard offset shadows, 2D flat vector illustration, dynamic composition, no neon, no glow, no glass, no text, no logo --ar 800:470 --style raw --v 6`
 - **Иконка 512×512:** `app icon for merge puzzle game Neuro Evolution, happy round robot mascot Bitik in Candy Tech Arcade style, thick dark ink #1b1f3b outlines 3px, magenta and amber body, white highlight dot, bright sky blue #4cc9f0 background with soft cloud, hard offset shadow, 2D flat vector game icon, no neon, no glow, no glass, bold silhouette, centered, no text --ar 1:1 --style raw --v 6`
 
-> Для скриншотов используйте реальные кадры игры (десктоп 16:9 и мобильные 9:16), сделанные в актуальной палитре — солнечное небо, сочные candy-карточки, толстые ink-обводки; без неона, стекла, blur и тёмных фонов.
+> Для скриншотов используйте реальные кадры игры (десктоп 16:9 и мобильные 9:16), сделанные в актуальной палитре — солнечное небо, сочные candy-карточки, толстые ink-обводки; без неона, стекла, blur и тёмных фонов. Готовые файлы и их размеры — в `store/meta.md`.
 
 ---
 

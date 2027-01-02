@@ -212,7 +212,7 @@ test('иконки кнопок 24×24: заливка + ink-контур 2.5px 
   }
   assert.ok(fingerprints.size >= 28, `уникальных иконок ${fingerprints.size}`);
   // Алиасы карты кнопок указывают на реальные иконки.
-  for (const alias of ['list', 'achievements', 'daily', 'globe', 'stats', 'tree', 'prestigeStar', 'brain', 'sellItem', 'ordersReady']) {
+  for (const alias of ['list', 'achievements', 'daily', 'stats', 'tree', 'prestigeStar', 'brain', 'sellItem', 'ordersReady']) {
     assert.ok(UI_ICON_NAMES.includes(alias));
     assert.ok(uiIcon(alias).includes('viewBox="0 0 24 24"'), alias);
   }
@@ -269,9 +269,12 @@ test('FX отключён при prefers-reduced-motion (включая coinArc)
   assert.equal(fx.texts.length, 0);
 });
 
-test('сборка включает assets и исключает корневой sdk.js', () => {
+test('сборка включает assets и исключает корневой sdk.js и store/', () => {
   const build = read('tools/build.mjs');
   assert.match(build, /INCLUDE\s*=\s*\[[^\]]*'assets'[^\]]*\]/);
+  assert.ok(!/INCLUDE\s*=\s*\[[^\]]*'store'/.test(build), 'store/ не должен входить в INCLUDE');
+  assert.match(build, /EXCLUDE_TOP\s*=\s*new Set\(\[[^\]]*'store'/, 'store/ должен быть исключён явно');
+  assert.match(build, /verifyListing\(files\)/, 'нужна проверка листинга ZIP');
   assert.ok(!fs.existsSync(path.join(ROOT, 'sdk.js')), 'в корне не должно быть sdk.js');
   assert.ok(!/Russo|Plex/.test(build), 'в build.mjs остались старые шрифты');
 });

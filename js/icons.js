@@ -126,36 +126,39 @@ const BRAIN_GLYPH = `<path d="M24 14 C20.5 8 11 9 10.5 16 C5 17 4.5 25.5 9.5 28 
 
 /** UI-иконки 24×24: заливка + ink-контур 2.5 px, 2–3 цвета, белый блик. */
 const UI = {
-  coin: `<circle cx="12" cy="12" r="9.2" fill="${AMBER}" ${U}/>
-    <circle cx="12" cy="12" r="5.2" fill="none" stroke="${CREAM}" stroke-width="2"/>
-    <path d="M12 8.6 L13.4 11.4 L16.4 12 L13.4 12.6 L12 15.4 L10.6 12.6 L7.6 12 L10.6 11.4 Z" fill="${CREAM}"/>
-    ${UGLINT(7.4, 7)}`,
+  coin: `<circle cx="9.4" cy="8.8" r="6.3" fill="#ffd95a" ${U}/>
+    <circle cx="14.2" cy="14.8" r="6.3" fill="${AMBER}" ${U}/>
+    <circle cx="14.2" cy="14.8" r="3.4" fill="none" stroke="${CREAM}" stroke-width="2"/>
+    <path d="M14.2 12.2 L15.2 13.8 L17.1 14.1 L15.7 15.5 L16 17.4 L14.2 16.5 L12.4 17.4 L12.7 15.5 L11.3 14.1 L13.2 13.8 Z" fill="${CREAM}"/>
+    ${UGLINT(7.2, 6.6, 1.05)}`,
   bolt: `<path d="M13.8 2.8 L5 13.5 H10.6 L9.6 21.2 L19 10.2 H13 Z" fill="${AMBER}" ${U}/>
     <path d="M12 8 L9.6 11.4" fill="none" stroke="${CREAM}" stroke-width="2" stroke-linecap="round"/>
     ${UGLINT(8.6, 9.5, 1.1)}`,
-  ad: `<rect x="2.8" y="4.6" width="18.4" height="14.8" rx="4" fill="${CORAL}" ${U}/>
-    <path d="M10 8.4 L16 12 L10 15.6 Z" fill="${CREAM}" ${U}/>
-    ${UGLINT(6.4, 7.6, 1.1)}`,
+  ad: `<path d="M6.2 13.2 H9.8 V19.4 Q9.8 21.4 8 21.4 Q6.2 21.4 6.2 19.4 Z" fill="${AMBER}" ${U}/>
+    <path d="M3 8.6 H7.4 L20.2 3.4 V18.6 L7.4 13.4 H3 Z" fill="${CORAL}" ${U}/>
+    <path d="M15.4 6.6 V15.4" fill="none" stroke="${CREAM}" stroke-width="2.4" stroke-linecap="round"/>
+    ${UGLINT(5.8, 10.2, 1.05)}`,
   soundOn: `<path d="M3.4 9.3 H7.2 L12 5.4 V18.6 L7.2 14.7 H3.4 Z" fill="${LIME}" ${U}/>
     <path d="M15.2 8.8 C17 10.7 17 13.3 15.2 15.2 M17.8 6.2 C21.2 9.6 21.2 14.4 17.8 17.8" fill="none" ${U}/>
     ${UGLINT(6, 10.2, 1.05)}`,
   soundOff: `<path d="M3.4 9.3 H7.2 L12 5.4 V18.6 L7.2 14.7 H3.4 Z" fill="${CORAL}" ${U}/>
-    <path d="M15.4 9.2 L20.4 14.8 M20.4 9.2 L15.4 14.8" fill="none" stroke="${INK}" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M4 4.2 L20.4 19.8" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
     ${UGLINT(6, 10.2, 1.05)}`,
-  help: `<path d="M6.4 4.2 H17.6 A4 4 0 0 1 21.6 8.2 V13.6 A4 4 0 0 1 17.6 17.6 H12.2 L7.4 20.8 V17.6 H6.4 A4 4 0 0 1 2.4 13.6 V8.2 A4 4 0 0 1 6.4 4.2 Z" fill="${COBALT}" ${U}/>
-    <path d="M9.5 9.2 C9.5 7.4 10.7 6.4 12.2 6.5 C13.8 6.6 14.8 7.7 14.6 9.1 C14.4 10.6 12.6 11.1 12.1 12.6" fill="none" stroke="${CREAM}" stroke-width="2.6" stroke-linecap="round"/>
-    <circle cx="12.1" cy="16" r="1.5" fill="${CREAM}"/>
-    ${UGLINT(6.2, 7.5, 1.05)}`,
-  trophy: `<path d="M7.5 3.2 H16.5 V6 H20 V8.6 C20 10.4 18.6 11.2 17 11.4 L16.2 13.2 H7.8 L7 11.4 C5.4 11.2 4 10.4 4 8.6 V6 H7.5 Z" fill="${AMBER}" ${U}/>
-    <path d="M8 6.2 H5.8 V8.4 C5.8 9.3 6.6 9.6 7.6 9.7 M16 6.2 H18.2 V8.4 C18.2 9.3 17.4 9.6 16.4 9.7" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
-    <rect x="8.6" y="15.2" width="6.8" height="6.2" rx="1.2" fill="${CORAL}" ${U}/>
-    <rect x="5.2" y="15.2" width="3.4" height="6.2" rx="1.2" fill="${LIME}" ${U}/>
-    <rect x="15.4" y="15.2" width="3.4" height="6.2" rx="1.2" fill="${LIME}" ${U}/>
-    <path d="M9.8 5.2 L10.6 3.8 L11.8 5 L12.9 3.8 L13.8 5.2 Z" fill="${CREAM}"/>
-    ${UGLINT(6.3, 5.1, 0.95)}`,
-  close: `<rect x="2.8" y="2.8" width="18.4" height="18.4" rx="6" fill="${CREAM}" ${U}/>
-    <path d="M8.2 8.2 L15.8 15.8 M15.8 8.2 L8.2 15.8" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>
-    ${UGLINT(6.4, 6.2, 1.05)}`,
+  help: `<path d="M8.4 9.2 C8.4 5.2 10.4 3 12.8 3 C15.6 3 17.6 5 17.6 8 C17.6 10.4 16.2 11.6 14.6 12.6 C13.8 13.1 13.4 13.6 13.4 14.8 H10.4 C10.4 12.4 11.2 11.2 12.8 10.2 C14 9.4 14.4 8.8 14.4 8 C14.4 7 13.8 6.2 12.8 6.2 C11.8 6.2 11.2 7 11.2 8.2 Z" fill="${AMBER}" ${U}/>
+    <circle cx="11.9" cy="18.4" r="2.4" fill="${AMBER}" ${U}/>
+    <circle cx="10.4" cy="6.4" r="1.1" fill="${WHITE}"/>`,
+  trophy: `<path d="M6.6 5.2 H4.6 C3.2 5.2 2.4 6.2 2.4 7.6 V8.2 C2.4 10.6 4.4 12 6.8 12.4" fill="none" stroke="${INK}" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M6.6 5.2 H4.6 C3.2 5.2 2.4 6.2 2.4 7.6 V8.2 C2.4 10.6 4.4 12 6.8 12.4" fill="none" stroke="${CORAL}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M17.4 5.2 H19.4 C20.8 5.2 21.6 6.2 21.6 7.6 V8.2 C21.6 10.6 19.6 12 17.2 12.4" fill="none" stroke="${INK}" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M17.4 5.2 H19.4 C20.8 5.2 21.6 6.2 21.6 7.6 V8.2 C21.6 10.6 19.6 12 17.2 12.4" fill="none" stroke="${CORAL}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M6.4 3.4 H17.6 V8.2 C17.6 11.6 15.2 14 12 14 C8.8 14 6.4 11.6 6.4 8.2 Z" fill="${AMBER}" ${U}/>
+    <path d="M12 5.6 L13 7.8 L15.4 8.1 L13.7 9.8 L14.1 12.2 L12 11 L9.9 12.2 L10.3 9.8 L8.6 8.1 L11 7.8 Z" fill="${CREAM}"/>
+    <rect x="10.2" y="13.4" width="3.6" height="4.4" rx="1.4" fill="${AMBER}" ${U}/>
+    <rect x="6" y="17.4" width="12" height="4.2" rx="2.1" fill="${CORAL}" ${U}/>
+    ${UGLINT(8.2, 5.6, 1.05)}`,
+  close: `<path d="M3.5 6.9 L17.1 20.5 A2.4 2.4 0 0 0 20.5 17.1 L6.9 3.5 A2.4 2.4 0 0 0 3.5 6.9 Z" fill="${CORAL}" ${U}/>
+    <path d="M6.9 20.5 L20.5 6.9 A2.4 2.4 0 0 0 17.1 3.5 L3.5 17.1 A2.4 2.4 0 0 0 6.9 20.5 Z" fill="${CORAL}" ${U}/>
+    <circle cx="8.2" cy="7.2" r="1.1" fill="${WHITE}"/>`,
   refresh: `<path d="M19.2 12 A7.2 7.2 0 1 1 16.8 6.6" fill="none" stroke="${INK}" stroke-width="5.2" stroke-linecap="round"/>
     <path d="M19.2 12 A7.2 7.2 0 1 1 16.8 6.6" fill="none" stroke="${COBALT}" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M12.6 2.7 L18.2 5.6 L14.5 10.4 Z" fill="${COBALT}" ${U}/>
@@ -167,42 +170,45 @@ const UI = {
     ${UGLINT(7, 12.4, 1)}`,
   star: `<path d="M12 2.6 L14.9 8.4 L21.4 9.3 L16.7 13.8 L17.8 20.2 L12 17.2 L6.2 20.2 L7.3 13.8 L2.6 9.3 L9.1 8.4 Z" fill="${AMBER}" ${U}/>
     ${UGLINT(9.2, 7.4, 1.15)}`,
-  check: `<circle cx="12" cy="12" r="9.2" fill="${GREEN}" ${U}/>
-    <path d="M7.4 12.4 L10.6 15.6 L16.8 8.6" fill="none" stroke="${CREAM}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    ${UGLINT(7.5, 6.8)}`,
-  plus: `<circle cx="12" cy="12" r="9.2" fill="${COBALT}" ${U}/>
-    <path d="M12 7.2 V16.8 M7.2 12 H16.8" fill="none" stroke="${CREAM}" stroke-width="3" stroke-linecap="round"/>
-    ${UGLINT(7.4, 7)}`,
-  clock: `<circle cx="12" cy="12" r="9.2" fill="${TEAL}" ${U}/>
-    <circle cx="12" cy="12" r="5.4" fill="${CREAM}" ${U}/>
-    <path d="M12 9 V12.2 L14.4 13.8" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
-    ${UGLINT(7.2, 6.8)}`,
+  check: `<path d="M8.4 4.4 H15.6 A2.4 2.4 0 0 1 18 6.8 V13.2 C18 17.2 15.4 19.8 12 21.4 C8.6 19.8 6 17.2 6 13.2 V6.8 A2.4 2.4 0 0 1 8.4 4.4 Z" fill="${GREEN}" ${U}/>
+    <path d="M8.6 13 L11.4 15.8 L20.6 3.4" fill="none" stroke="${INK}" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8.6 13 L11.4 15.8 L20.6 3.4" fill="none" stroke="${CREAM}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    ${UGLINT(8.4, 7.4, 1.05)}`,
+  plus: `<path d="M9.8 4.2 H14.2 Q15.8 4.2 15.8 5.8 V9.8 H18.2 Q19.8 9.8 19.8 11.4 V12.6 Q19.8 14.2 18.2 14.2 H15.8 V18.2 Q15.8 19.8 14.2 19.8 H9.8 Q8.2 19.8 8.2 18.2 V14.2 H5.8 Q4.2 14.2 4.2 12.6 V11.4 Q4.2 9.8 5.8 9.8 H8.2 V5.8 Q8.2 4.2 9.8 4.2 Z" fill="${COBALT}" ${U}/>
+    ${UGLINT(10.6, 7.2, 0.95)}`,
+  clock: `<path d="M4.2 7.4 C4.2 4.8 6 3.2 8.4 3.2 L9.4 5.6 C7.8 5.8 6.8 6.6 6.6 8.2 Z" fill="${AMBER}" ${U}/>
+    <path d="M19.8 7.4 C19.8 4.8 18 3.2 15.6 3.2 L14.6 5.6 C16.2 5.8 17.2 6.6 17.4 8.2 Z" fill="${AMBER}" ${U}/>
+    <path d="M8.2 18 L5 21.4 M15.8 18 L19 21.4" fill="none" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/>
+    <circle cx="12" cy="13.2" r="6" fill="${TEAL}" ${U}/>
+    <circle cx="12" cy="13.2" r="3.7" fill="${CREAM}" ${U}/>
+    <path d="M12 10.6 V13.2 L14.2 14.8" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+    ${UGLINT(7.4, 9.8, 0.95)}`,
   arrowUp: `<path d="M12 20.4 V4.6 M5.6 11 L12 4.6 L18.4 11" fill="none" stroke="${INK}" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M12 19 V5.2 M6.4 11 L12 5.4 L17.6 11" fill="none" stroke="${LIME}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="9.2" cy="9" r="1.1" fill="${WHITE}"/>`,
   // Ежедневный подарок — коробка с пышным бантом (coral + amber), покачивается при готовности
-  gift: `<rect x="4.8" y="10" width="14.4" height="10.6" rx="2.5" fill="${CORAL}" ${U}/>
-    <rect x="3.4" y="7" width="17.2" height="4.8" rx="2.2" fill="#ff8fa3" ${U}/>
-    <path d="M12 7 V20.6" fill="none" stroke="${AMBER}" stroke-width="3" stroke-linecap="round"/>
-    <path d="M12 6.8 C9.4 6.8 7.2 5.7 7.2 4 C7.2 2.4 9.4 2.4 10.4 3.6 C11.2 4.5 12 6.8 12 6.8 Z M12 6.8 C14.6 6.8 16.8 5.7 16.8 4 C16.8 2.4 14.6 2.4 13.6 3.6 C12.8 4.5 12 6.8 12 6.8 Z" fill="${AMBER}" ${U}/>
-    ${UGLINT(7.4, 12.4, 1.05)}`,
-  info: `<circle cx="12" cy="12" r="9.2" fill="${COBALT}" ${U}/>
-    <path d="M12 10.8 V16.6" fill="none" stroke="${CREAM}" stroke-width="2.8" stroke-linecap="round"/>
-    <circle cx="12" cy="7.6" r="1.5" fill="${CREAM}"/>
-    ${UGLINT(7.4, 6.9, 1.1)}`,
+  gift: `<rect x="6.4" y="11.8" width="11.2" height="8.2" rx="2.6" fill="${CORAL}" ${U}/>
+    <rect x="4.8" y="8.2" width="14.4" height="4.6" rx="2.2" fill="#ff8fa3" ${U}/>
+    <path d="M12 8.4 V19.8" fill="none" stroke="${AMBER}" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M12 8.2 C8.8 8.2 4.2 8 3 5.2 C2.2 2.6 5.6 2.2 7.8 3.6 C10 5 11.2 6.6 12 8.2 Z" fill="${AMBER}" ${U}/>
+    <path d="M12 8.2 C15.2 8.2 19.8 8 21 5.2 C21.8 2.6 18.4 2.2 16.2 3.6 C14 5 12.8 6.6 12 8.2 Z" fill="${AMBER}" ${U}/>
+    ${UGLINT(8, 13.2, 1)}`,
+  info: `<path d="M7.2 3.2 H16.8 A4.6 4.6 0 0 1 21.4 7.8 V12.6 A4.6 4.6 0 0 1 16.8 17.2 H10.8 L5.2 21.2 V17.2 H7.2 A4.6 4.6 0 0 1 2.6 12.6 V7.8 A4.6 4.6 0 0 1 7.2 3.2 Z" fill="${COBALT}" ${U}/>
+    <path d="M12 9.2 V14.2" fill="none" stroke="${CREAM}" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="12" cy="7" r="1.4" fill="${CREAM}"/>
+    ${UGLINT(6.6, 6.2, 1.05)}`,
   // Заказы — подарочная коробка с лентой и галочкой готовности (coral)
-  orders: `<rect x="4.4" y="9.6" width="15.2" height="11.4" rx="3" fill="${CORAL}" ${U}/>
-    <rect x="3.2" y="6.4" width="17.6" height="5.2" rx="2.4" fill="#ff8fa3" ${U}/>
-    <path d="M12 6.6 V21" fill="none" stroke="${AMBER}" stroke-width="3" stroke-linecap="round"/>
-    <path d="M15.6 13.4 L18 15.8 L21.4 11.6" fill="none" stroke="${INK}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M15.6 13.4 L18 15.8 L21.4 11.6" fill="none" stroke="${LIME}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    ${UGLINT(7.2, 11.8, 1.05)}`,
-  // Магазин — коралловая сумка с чипом (coral + cobalt)
-  shop: `<path d="M8 8 V6.8 A4 4 0 0 1 16 6.8 V8" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M3.6 7.8 H20.4 L19 20 A2 2 0 0 1 17.2 21.6 H6.8 A2 2 0 0 1 5 20 Z" fill="${CORAL}" ${U}/>
-    <rect x="8.8" y="11.4" width="6.4" height="6.4" rx="1.8" fill="${COBALT}" ${U}/>
-    <path d="M11 13.2 H13.2" fill="none" stroke="${CREAM}" stroke-width="2.2" stroke-linecap="round"/>
-    ${UGLINT(6.8, 10.2, 1.05)}`,
+  orders: `<path d="M5.6 6.6 H18.4 A2.8 2.8 0 0 1 21.2 9.4 V10.4 A2.2 2.2 0 0 0 21.2 14.6 V15.6 A2.8 2.8 0 0 1 18.4 18.4 H5.6 A2.8 2.8 0 0 1 2.8 15.6 V14.6 A2.2 2.2 0 0 0 2.8 10.4 V9.4 A2.8 2.8 0 0 1 5.6 6.6 Z" fill="${CORAL}" ${U}/>
+    <path d="M6.8 12.5 L8.8 14.5 L12.2 10.2" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6.8 12.5 L8.8 14.5 L12.2 10.2" fill="none" stroke="${LIME}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M14 10.4 H18.2 M14 13.6 H17.2" fill="none" stroke="${CREAM}" stroke-width="2.2" stroke-linecap="round"/>
+    ${UGLINT(5.4, 8.4, 0.95)}`,
+  // Магазин — коралловая тележка с колёсами (coral + cobalt)
+  shop: `<path d="M2.4 4.2 H5.4 L8 16.2" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6.2 9 H21 L18.8 16.2 H8.8 Z" fill="${CORAL}" ${U}/>
+    <circle cx="10" cy="20" r="1.7" fill="${COBALT}" stroke="${INK}" stroke-width="2.4"/><circle cx="17.4" cy="20" r="1.7" fill="${COBALT}" stroke="${INK}" stroke-width="2.4"/>
+    <path d="M9.4 12 H17.8" fill="none" stroke="${CREAM}" stroke-width="2" stroke-linecap="round"/>
+    ${UGLINT(8.4, 10.6, 1.05)}`,
   // Древо эволюции — три узла и восходящая ветка со стрелкой (lime)
   evolution: `<path d="M6 18.6 L12 12.8 L18.4 5.2" fill="none" stroke="${INK}" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M6 18.6 L12 12.8 L18.4 5.2" fill="none" stroke="${LIME}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -228,23 +234,22 @@ const UI = {
   flame: `<path d="M12.4 2.8 C13 6.2 9.2 7.6 9.2 11.8 A4.6 4.6 0 0 0 13.6 16.4 C15.4 16.4 16.8 15.4 17.4 14 C17.2 16.2 16 17.8 14.8 19 C15.6 16.2 15 12.8 12.4 10.6 C12.4 12 11.6 12.8 10.8 13.4 C11.2 10 10.6 6.2 12.4 2.8 Z" fill="${CORAL}" ${U}/>
     <path d="M12 21.8 C7.6 21.8 4.6 18.6 4.6 14.4 C4.6 12.4 5.2 11 6.2 9.8 M19.8 9.8 C20.6 11 21.2 12.8 21.2 14.6 C21.2 18.6 18 21.8 13.8 21.8" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
     ${UGLINT(11.2, 7.4, 0.95)}`,
-  calendar: `<rect x="3.4" y="5" width="17.2" height="15.6" rx="4" fill="${CREAM}" ${U}/>
-    <path d="M3.6 9.4 H20.4 V9 A4 4 0 0 0 16.4 5 H7.6 A4 4 0 0 0 3.6 9 Z" fill="${CORAL}" ${U}/>
-    <path d="M8 3.2 V6.6 M16 3.2 V6.6" fill="none" stroke="${INK}" stroke-width="2.8" stroke-linecap="round"/>
-    <circle cx="8.4" cy="13.6" r="1.35" fill="${INK}"/><circle cx="12" cy="13.6" r="1.35" fill="${INK}"/><circle cx="15.6" cy="13.6" r="1.35" fill="${INK}"/>
-    <circle cx="8.4" cy="17.2" r="1.35" fill="${INK}"/><circle cx="12" cy="17.2" r="1.35" fill="${INK}"/>
-    ${UGLINT(6.2, 7.2, 0.95)}`,
+  calendar: `<path d="M6.8 7.2 H17.2 A3.2 3.2 0 0 1 20.4 10.4 V16.4 L16.2 21.2 H6.8 A3.2 3.2 0 0 1 3.6 18 V10.4 A3.2 3.2 0 0 1 6.8 7.2 Z" fill="${CREAM}" ${U}/>
+    <path d="M4.2 11.2 V10.6 A2.9 2.9 0 0 1 7.1 7.7 H16.9 A2.9 2.9 0 0 1 19.8 10.6 V11.2 Z" fill="${CORAL}" ${U}/>
+    <path d="M8.2 2.6 V8.8 M15.8 2.6 V8.8" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="8.2" cy="14.2" r="1.35" fill="${INK}"/><circle cx="12" cy="14.2" r="1.35" fill="${INK}"/><circle cx="15.8" cy="14.2" r="1.35" fill="${INK}"/>
+    <circle cx="8.2" cy="17.8" r="1.35" fill="${INK}"/><circle cx="12" cy="17.8" r="1.35" fill="${INK}"/>
+    ${UGLINT(6.2, 9.2, 0.95)}`,
   // ИИ-мозг (мини): розовый мозг со стрелкой вверх
   core: `<path d="M12 6.6 C10.2 4 5.8 4.4 5.6 7.6 C3.2 8 2.8 11.8 5 13 C4.8 16.2 8 18 10.2 16.6 C11.2 17.8 12 17.2 12 16.2 Z" fill="#ff8fc7" ${U}/>
     <path d="M12 6.6 C13.8 4 18.2 4.4 18.4 7.6 C20.8 8 21.2 11.8 19 13 C19.2 16.2 16 18 13.8 16.6 C12.8 17.8 12 17.2 12 16.2 Z" fill="${MAGENTA}" ${U}/>
     <path d="M12 15.6 V8 M9.4 10.8 L12 8 L14.6 10.8" fill="none" stroke="${CREAM}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     ${UGLINT(6.6, 8.4, 0.95)}`,
-  // Престиж / Новая игра+ — круговая стрелка со звездой (magenta)
-  prestige: `<path d="M19.6 12 A7.6 7.6 0 1 1 16.9 6.2" fill="none" stroke="${INK}" stroke-width="5.4" stroke-linecap="round"/>
-    <path d="M19.6 12 A7.6 7.6 0 1 1 16.9 6.2" fill="none" stroke="${MAGENTA}" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M12.6 2.2 L18.6 5.4 L14.6 10.4 Z" fill="${MAGENTA}" ${U}/>
-    <path d="M12 7.6 L13.3 10.2 L16.2 10.6 L14.1 12.6 L14.6 15.4 L12 14 L9.4 15.4 L9.9 12.6 L7.8 10.6 L10.7 10.2 Z" fill="${AMBER}" ${U}/>
-    <circle cx="8.2" cy="8.6" r="1.05" fill="${WHITE}"/>`,
+  // Престиж / Новая игра+ — корона с тремя зубцами и звездой (magenta + amber)
+  prestige: `<path d="M3.8 19 L2.2 5.2 Q2 3 4 4.2 L7.4 7.4 L12 2.8 L16.6 7.4 L20 4.2 Q22 3 21.8 5.2 L20.2 19 Z" fill="${MAGENTA}" ${U}/>
+    <rect x="3.4" y="17.2" width="17.2" height="4" rx="2" fill="${AMBER}" ${U}/>
+    <path d="M12 11 L13 13.4 L15.6 13.7 L13.7 15.5 L14.2 18 L12 16.7 L9.8 18 L10.3 15.5 L8.4 13.7 L11 13.4 Z" fill="${CREAM}"/>
+    ${UGLINT(6, 16.6, 1)}`,
   // Продажа — монета со стрелкой вниз-вправо (amber)
   sell: `<circle cx="10.6" cy="10.6" r="7.6" fill="${AMBER}" ${U}/>
     <circle cx="10.6" cy="10.6" r="3.6" fill="none" stroke="${CREAM}" stroke-width="2"/>
@@ -255,11 +260,19 @@ const UI = {
     <path d="M12.5 10.2 V16.8 M9.2 13.5 H15.8" fill="none" stroke="${AMBER}" stroke-width="2.8" stroke-linecap="round"/>
     <path d="M19 2.4 L19.8 4.6 L22 5.4 L19.8 6.2 L19 8.4 L18.2 6.2 L16 5.4 L18.2 4.6 Z" fill="${AMBER}" ${U}/>
     ${UGLINT(8.6, 9.6, 0.95)}`,
-  // Язык — глобус с меридианами (cobalt)
-  language: `<circle cx="12" cy="12" r="9.2" fill="${COBALT}" ${U}/>
-    <ellipse cx="12" cy="12" rx="4.4" ry="7.4" fill="none" stroke="${CREAM}" stroke-width="2"/>
-    <path d="M3.4 12 H20.6 M5 7.8 H19 M5 16.2 H19" fill="none" stroke="${CREAM}" stroke-width="2" stroke-linecap="round"/>
-    ${UGLINT(7, 6.6, 1.05)}`,
+  // Язык — две перекрывающиеся плашки-пузыря с буквой A (amber + cobalt)
+  language: `<rect x="8.8" y="2.6" width="12.6" height="10.2" rx="3.6" fill="${AMBER}" ${U}/>
+    <path d="M7 8.8 H12.4 A3.6 3.6 0 0 1 16 12.4 V15.8 A3.6 3.6 0 0 1 12.4 19.4 H11.2 L7.8 21.6 V19.4 H7 A3.6 3.6 0 0 1 3.4 15.8 V12.4 A3.6 3.6 0 0 1 7 8.8 Z" fill="${COBALT}" ${U}/>
+    <path d="M7.2 16.8 L9.4 11.8 L11.6 16.8 M8 15.2 H10.8" fill="none" stroke="${CREAM}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    ${UGLINT(18, 5.2, 1)}`,
+  // Глобус на дуге-подставке с основанием (cobalt + amber)
+  globe: `<path d="M4.6 12.2 C4.6 17.2 7.8 19.4 12 19.4 C16.2 19.4 19.4 17.2 19.4 12.2" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M4.6 12.2 C4.6 17.2 7.8 19.4 12 19.4 C16.2 19.4 19.4 17.2 19.4 12.2" fill="none" stroke="${AMBER}" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="12" cy="7.8" r="5.6" fill="${COBALT}" ${U}/>
+    <ellipse cx="12" cy="7.8" rx="2.2" ry="5.2" fill="none" stroke="${CREAM}" stroke-width="2"/>
+    <path d="M6.6 7.8 H17.4" fill="none" stroke="${CREAM}" stroke-width="2" stroke-linecap="round"/>
+    <rect x="7.8" y="18.6" width="8.4" height="3" rx="1.5" fill="${AMBER}" ${U}/>
+    ${UGLINT(8.9, 5.4, 1)}`,
   lantern: `<path d="M12 2.8 C13.4 7 16 8.6 16 12.6 A4 4 0 0 1 8 12.6 C8 8.6 10.6 7 12 2.8 Z" fill="${AMBER}" ${U}/>${UGLINT(10.4, 9.6, 0.9)}`,
 };
 
@@ -268,7 +281,6 @@ const UI_ALIASES = {
   list: 'orders',
   achievements: 'award',
   daily: 'gift',
-  globe: 'language',
   stats: 'chart',
   tree: 'evolution',
   prestigeStar: 'prestige',
